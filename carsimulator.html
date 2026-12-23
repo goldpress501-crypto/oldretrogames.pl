@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Car Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #090d16;
+            color: #f8fafc;
+            font-family: Inter, system-ui, -apple-system, sans-serif;
+            touch-action: manipulation;
+        }
+        #gameCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            z-index: 1;
+        }
+        .text-crisp {
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+        }
+        .font-mono-num {
+            font-variant-numeric: tabular-nums;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-4 pointer-events-auto">
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Score</div>
+                <div id="scoreDisplay" class="text-xl font-black font-mono-num text-white text-crisp">0</div>
+            </div>
+            <div class="h-7 w-px bg-slate-700"></div>
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Coins</div>
+                <div id="coinsDisplay" class="text-xl font-black font-mono-num text-amber-300 text-crisp">0</div>
+            </div>
+            <div class="hidden sm:block h-7 w-px bg-slate-700"></div>
+            <div class="hidden sm:block text-xs text-slate-300 font-semibold">
+                <span>Best:</span> <span id="bestDisplay" class="font-mono-num text-white font-bold">0</span>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <div id="zoneDisplay" class="glass-panel rounded-xl px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-sky-300">City</div>
+            <div class="glass-panel rounded-xl px-3 py-2 text-xs font-mono-num font-bold text-emerald-300">
+                <span id="speedDisplay">65</span> <span>km/h</span>
+            </div>
+            <button id="hudShopBtn" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs px-3 py-2 rounded-xl shadow transition">Shop</button>
+            <button id="hudSettingsBtn" class="glass-panel hover:bg-slate-800 text-white font-bold text-xs px-3 py-2 rounded-xl transition">⚙</button>
+            <button id="hudPauseBtn" class="glass-panel hover:bg-slate-800 text-white font-bold text-xs px-3 py-2 rounded-xl transition">II</button>
+        </div>
+    </div>
+
+    <!-- Active Buffs & Nitro Bar -->
+    <div id="statusStack" class="fixed top-20 left-3 z-20 flex flex-col gap-1.5 pointer-events-none">
+        <div id="nitroBarWrap" class="glass-panel rounded-xl px-3 py-2 w-44">
+            <div class="text-[10px] uppercase tracking-wider text-sky-300 font-extrabold mb-1">Nitro [Space]</div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="nitroBarFill" class="h-full bg-gradient-to-r from-sky-400 to-cyan-300 transition-all duration-75" style="width: 100%"></div>
+            </div>
+        </div>
+        <div id="shieldActiveBadge" class="hidden bg-sky-500/25 border border-sky-400 text-sky-200 text-xs font-extrabold px-3 py-1 rounded-xl">Shield Active</div>
+        <div id="slowMoActiveBadge" class="hidden bg-indigo-500/25 border border-indigo-400 text-indigo-200 text-xs font-extrabold px-3 py-1 rounded-xl">Slow-Mo</div>
+        <div id="magnetActiveBadge" class="hidden bg-rose-500/25 border border-rose-400 text-rose-200 text-xs font-extrabold px-3 py-1 rounded-xl">Magnet</div>
+    </div>
+
+    <!-- Touch Controls -->
+    <div id="touchControls" class="fixed bottom-4 left-4 right-4 z-20 flex items-end justify-between pointer-events-none">
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="btnLeft" class="w-16 h-16 rounded-2xl glass-panel active:scale-95 text-2xl font-black text-white flex items-center justify-center">←</button>
+            <button id="btnRight" class="w-16 h-16 rounded-2xl glass-panel active:scale-95 text-2xl font-black text-white flex items-center justify-center">→</button>
+        </div>
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="btnShield" class="px-3 h-12 rounded-xl bg-sky-500/90 text-slate-950 font-black text-xs">Shield [Q]</button>
+            <button id="btnSlow" class="px-3 h-12 rounded-xl bg-indigo-500/90 text-white font-black text-xs">Slow [E]</button>
+            <button id="btnNitro" class="px-4 h-12 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs">NITRO</button>
+        </div>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="startOverlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="glass-panel max-w-md w-full rounded-3xl p-6 text-center space-y-5 shadow-2xl">
+            <div>
+                <h1 class="text-4xl font-black tracking-tight text-white text-crisp mt-1">Car Simulator</h1>
+                <p class="text-sm text-slate-300 mt-2">Switch lanes (A / D or ← / →), nail near misses, farm coins fast, and inspect cars in 3D.</p>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="bg-slate-900/70 rounded-2xl p-3 border border-slate-800">
+                    <div class="text-[11px] text-slate-400 font-semibold">Best</div>
+                    <div id="startBest" class="text-lg font-black font-mono-num text-white">0</div>
+                </div>
+                <div class="bg-slate-900/70 rounded-2xl p-3 border border-slate-800">
+                    <div class="text-[11px] text-slate-400 font-semibold">Coins</div>
+                    <div id="startCoins" class="text-lg font-black font-mono-num text-amber-300">0</div>
+                </div>
+                <div class="bg-slate-900/70 rounded-2xl p-3 border border-slate-800">
+                    <div class="text-[11px] text-slate-400 font-semibold">Car</div>
+                    <div id="startCar" class="text-sm font-black text-sky-300 truncate mt-1">Old Compact</div>
+                </div>
+            </div>
+            <button id="startGameBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-slate-950 font-black text-base uppercase tracking-wider shadow-lg transition">Start Driving</button>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button id="openShopFromStartBtn" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition">Shop & 3D Garage</button>
+                <button id="openSettingsFromStartBtn" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition">⚙ Settings</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pauseOverlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="glass-panel max-w-sm w-full rounded-3xl p-6 text-center space-y-4">
+            <h2 class="text-2xl font-black text-white">Pause</h2>
+            <button id="resumeBtn" class="w-full py-3 rounded-2xl bg-emerald-400 text-slate-950 font-black">Resume</button>
+            <button id="restartFromPauseBtn" class="w-full py-3 rounded-2xl bg-slate-800 text-white font-bold">Restart</button>
+        </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameOverOverlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="glass-panel max-w-md w-full rounded-3xl p-6 text-center space-y-4">
+            <div class="text-xs uppercase tracking-widest text-rose-400 font-extrabold">Crash!</div>
+            <h2 class="text-3xl font-black text-white">Run Over</h2>
+            <div id="newRecordBadge" class="hidden inline-block px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400 text-amber-300 text-xs font-black">New track record!</div>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-slate-900/70 rounded-2xl p-3 border border-slate-800">
+                    <div class="text-xs text-slate-400">Score</div>
+                    <div id="finalScore" class="text-2xl font-black font-mono-num text-white">0</div>
+                </div>
+                <div class="bg-slate-900/70 rounded-2xl p-3 border border-slate-800">
+                    <div class="text-xs text-slate-400">Coins Earned</div>
+                    <div id="finalCoinsEarned" class="text-2xl font-black font-mono-num text-amber-300">+0</div>
+                </div>
+            </div>
+            <button id="retryGameBtn" class="w-full py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black uppercase">Drive Again</button>
+            <button id="openShopFromGameOverBtn" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm">Shop & 3D Garage</button>
+        </div>
+    </div>
+
+    <!-- Shop & 3D Garage Modal -->
+    <div id="shopModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel max-w-3xl w-full max-h-[90vh] overflow-y-auto rounded-3xl p-5 sm:p-6 space-y-5">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 class="text-2xl font-black text-white">Shop & 3D Garage</h3>
+                    <p class="text-xs text-slate-300">Upgrade engine, buy powers, and inspect cars in 3D</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="bg-amber-500/15 border border-amber-400/40 rounded-xl px-3 py-1.5 text-sm font-black font-mono-num text-amber-300">
+                        <span id="shopCoins">0</span> 🪙
+                    </div>
+                    <button id="closeShopBtn" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold">✕</button>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button id="tabUpgradesBtn" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs sm:text-sm">⚡ Upgrades & Powers</button>
+                <button id="tabBuyCarBtn" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-black text-xs sm:text-sm">🚗 Buy Car (3D)</button>
+            </div>
+
+            <div id="shopUpgradesTab" class="space-y-5">
+                <div class="space-y-2.5">
+                    <div class="text-xs uppercase tracking-wider text-orange-400 font-black">Car Upgrades</div>
+                    <div class="grid sm:grid-cols-3 gap-2.5">
+                        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3 space-y-2">
+                            <div class="text-sm font-bold text-white">Engine (V-max)</div>
+                            <div class="text-xs text-slate-400">Level <span id="shopEngineLevel">1</span>/5</div>
+                            <button id="buyEngineUpgradeBtn" class="w-full py-2 rounded-xl bg-orange-500 text-slate-950 font-black text-xs">Upgrade</button>
+                        </div>
+                        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3 space-y-2">
+                            <div class="text-sm font-bold text-white">Turbo (Launch)</div>
+                            <div class="text-xs text-slate-400">Level <span id="shopTurboLevel">1</span>/5</div>
+                            <button id="buyTurboUpgradeBtn" class="w-full py-2 rounded-xl bg-orange-500 text-slate-950 font-black text-xs">Upgrade</button>
+                        </div>
+                        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3 space-y-2">
+                            <div class="text-sm font-bold text-white">Nitro Tank</div>
+                            <div class="text-xs text-slate-400">Level <span id="shopNitroLevel">1</span>/5</div>
+                            <button id="buyNitroUpgradeBtn" class="w-full py-2 rounded-xl bg-orange-500 text-slate-950 font-black text-xs">Upgrade</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div class="text-xs uppercase tracking-wider text-sky-400 font-black">One-Time Powers</div>
+                    <div class="grid sm:grid-cols-2 gap-2.5">
+                        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-sm font-bold text-white">Shield [Q]</div>
+                                <div class="text-xs text-slate-400">Blocks 1 crash • Owned: <span id="shopShieldCount">0</span></div>
+                            </div>
+                            <button id="buyShieldBtn" class="px-3 py-2 rounded-xl bg-sky-400 text-slate-950 font-black text-xs">Buy</button>
+                        </div>
+                        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-sm font-bold text-white">Slow-Mo [E]</div>
+                                <div class="text-xs text-slate-400">Slows traffic for 5s • Owned: <span id="shopSlowMoCount">0</span></div>
+                            </div>
+                            <button id="buySlowMoBtn" class="px-3 py-2 rounded-xl bg-indigo-400 text-slate-950 font-black text-xs">Buy</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div class="text-xs uppercase tracking-wider text-emerald-400 font-black">Garage Cars</div>
+                    <div id="garageGrid" class="grid sm:grid-cols-2 gap-2.5"></div>
+                </div>
+            </div>
+
+            <div id="shopBuyCarTab" class="hidden space-y-4">
+                <div id="car3dSelectorStrip" class="flex gap-2 overflow-x-auto pb-1"></div>
+                <div class="relative rounded-2xl overflow-hidden border border-slate-700 bg-slate-950 h-60">
+                    <canvas id="car3dCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+                    <div class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-900/80 text-xs font-bold text-amber-300" id="car3dModelBadge">Old Compact</div>
+                    <div class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-slate-900/80 text-[11px] text-slate-300">Drag to rotate 3D</div>
+                </div>
+                <div id="car3dDetailsCard" class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 space-y-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel max-w-md w-full rounded-3xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-xl font-black text-white">⚙ Settings</h3>
+                <button id="closeSettingsBtn" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold">✕</button>
+            </div>
+            <div class="space-y-3 text-sm">
+                <div class="flex items-center justify-between">
+                    <span id="lblLanguage" class="text-slate-200 font-semibold">Language</span>
+                    <select id="settingLanguage" class="bg-slate-800 border border-slate-600 rounded-xl px-3 py-1.5 text-white font-bold">
+                        <option value="en">English</option>
+                        <option value="pl">Polski</option>
+                        <option value="es">Español</option>
+                        <option value="ru">Русский</option>
+                        <option value="de">Deutsch</option>
+                        <option value="fr">Français</option>
+                    </select>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span id="lblDifficulty" class="text-slate-200 font-semibold">Difficulty</span>
+                    <select id="settingDifficulty" class="bg-slate-800 border border-slate-600 rounded-xl px-3 py-1.5 text-white font-bold">
+                        <option value="easy">Easy</option>
+                        <option value="normal">Normal</option>
+                        <option value="hard">Hard</option>
+                    </select>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-200 font-semibold">Time of Day</span>
+                    <select id="settingTimeMode" class="bg-slate-800 border border-slate-600 rounded-xl px-3 py-1.5 text-white font-bold">
+                        <option value="cycle">Auto Cycle</option>
+                        <option value="day">Always Day</option>
+                        <option value="night">Always Night</option>
+                    </select>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-200 font-semibold">Weather</span>
+                    <select id="settingWeatherMode" class="bg-slate-800 border border-slate-600 rounded-xl px-3 py-1.5 text-white font-bold">
+                        <option value="dynamic">Dynamic (Rain)</option>
+                        <option value="norain">No Rain</option>
+                    </select>
+                </div>
+                <label class="flex items-center justify-between py-1">
+                    <span class="text-slate-200 font-semibold">Engine & SFX</span>
+                    <input id="settingSound" type="checkbox" class="w-5 h-5 accent-amber-400">
+                </label>
+                <label class="flex items-center justify-between py-1">
+                    <span class="text-slate-200 font-semibold">Camera Shake</span>
+                    <input id="settingShake" type="checkbox" class="w-5 h-5 accent-amber-400">
+                </label>
+                <label class="flex items-center justify-between py-1">
+                    <span class="text-slate-200 font-semibold">Touch Controls</span>
+                    <input id="settingTouch" type="checkbox" class="w-5 h-5 accent-amber-400">
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'highway4l_save_v1';
+        const LANE_COUNT = 4;
+
+        const CARS = [
+            { id: 'maluch', name: 'Old Compact', desc: 'Light classic. Forgiving handling, lower top speed.', price: 0, color: '#f59e0b', accent: '#fef3c7', maxSpeed: 145, accel: 38, laneSpeed: 10.5, width: 44, height: 78, stats: { speed: 35, accel: 48, handling: 68 } },
+            { id: 'sedan95', name: "Sedan '95", desc: 'Reliable daily cruiser with balanced acceleration.', price: 180, color: '#38bdf8', accent: '#e0f2fe', maxSpeed: 170, accel: 46, laneSpeed: 11.8, width: 48, height: 88, stats: { speed: 55, accel: 62, handling: 74 } },
+            { id: 'suv', name: 'Urban SUV', desc: 'Tall stance and confident grip for long runs.', price: 360, color: '#34d399', accent: '#d1fae5', maxSpeed: 192, accel: 54, laneSpeed: 12.6, width: 52, height: 94, stats: { speed: 70, accel: 74, handling: 80 } },
+            { id: 'sport', name: 'Turbo Coupe', desc: 'Sharp wing and snappy lane changes.', price: 620, color: '#f43f5e', accent: '#ffe4e6', maxSpeed: 222, accel: 66, laneSpeed: 14.4, width: 50, height: 92, stats: { speed: 86, accel: 88, handling: 92 } },
+            { id: 'hyper', name: 'Apex GT-R', desc: 'Extreme top speed and razor-sharp control.', price: 1000, color: '#a855f7', accent: '#f3e8ff', maxSpeed: 255, accel: 80, laneSpeed: 16.2, width: 52, height: 96, stats: { speed: 100, accel: 100, handling: 100 } }
+        ];
+
+        const ZONES = [
+            { name: 'City', shoulder: '#1e293b', stripe: '#334155' },
+            { name: 'Forest', shoulder: '#14532d', stripe: '#166534' },
+            { name: 'Bridge', shoulder: '#0f172a', stripe: '#0284c7' },
+            { name: 'Mountains', shoulder: '#3f3f46', stripe: '#52525b' }
+        ];
+
+        const I18N = {
+            en: { title: 'Car Simulator', subtitle: 'Switch lanes (A / D or ← / →), nail near misses, farm coins fast, and inspect cars in 3D.', score: 'Score', coins: 'Coins', best: 'Best', car: 'Car', play: 'Start Driving', shop: 'Shop & 3D Garage', settings: 'Settings', pause: 'Pause', resume: 'Resume', restart: 'Restart', crash: 'Crash!', gameOver: 'Run Over', earned: 'Coins Earned', newRecord: 'New track record!', retry: 'Drive Again', shopTitle: 'Shop & 3D Garage', shopSub: 'Upgrade engine, buy powers, and inspect cars in 3D', tabUpgrades: '⚡ Upgrades & Powers', tabBuyCar: '🚗 Buy Car (3D)', upgradesHeader: 'Car Upgrades', engine: 'Engine (V-max)', turbo: 'Turbo (Launch)', nitroTank: 'Nitro Tank', buy: 'Buy', upgrade: 'Upgrade', max: 'MAX', powersHeader: 'One-Time Powers', shield: 'Shield [Q]', shieldDesc: 'Blocks 1 crash • Owned:', slowMo: 'Slow-Mo [E]', slowMoDesc: 'Slows traffic for 5s • Owned:', garageHeader: 'Garage Cars', selected: 'Selected', select: 'Select', drag3d: 'Drag to rotate 3D', unlocked: 'UNLOCKED', inGarage: 'IN GARAGE', statSpeed: 'V-max', statAccel: 'Accel', statHandling: 'Handling', buyCarBtn: 'Buy car for', activeCarBtn: 'Currently selected car', selectCarBtn: 'Select this car', settingsTitle: '⚙ Settings', language: 'Language', difficulty: 'Difficulty', easy: 'Easy', normal: 'Normal', hard: 'Hard', timeMode: 'Time of Day', cycle: 'Auto Cycle', day: 'Always Day', night: 'Always Night', weatherMode: 'Weather', dynamic: 'Dynamic (Rain)', noRain: 'No Rain', sound: 'Engine & SFX', shake: 'Camera Shake', touch: 'Touch Controls', shieldActive: 'Shield Active', slowMoActive: 'Slow-Mo', magnetActive: 'Magnet', nitroLabel: 'Nitro [Space]', shieldBtn: 'Shield [Q]', slowBtn: 'Slow [E]', nitroBtn: 'NITRO', nearMiss: 'NEAR MISS!', magnetText: 'MAGNET!', shieldSaved: 'SHIELD SAVED!', ramText: 'RAM', lobbyShopOnly: 'Shop is only available in the lobby or after crashing!', zones: ['City', 'Forest', 'Bridge', 'Mountains'], cars: { maluch: ['Old Compact', 'Light classic. Forgiving handling, lower top speed.'], sedan95: ["Sedan '95", 'Reliable daily cruiser with balanced acceleration.'], suv: ['Urban SUV', 'Tall stance and confident grip for long runs.'], sport: ['Turbo Coupe', 'Sharp wing and snappy lane changes.'], hyper: ['Apex GT-R', 'Extreme top speed and razor-sharp control.'] } },
+            pl: { title: 'Car Simulator', subtitle: 'Zmieniaj pasy (A / D lub ← / →), mijaj na styk, szybko farm coiny i oglądaj auta w 3D.', score: 'Wynik', coins: 'Monety', best: 'Rekord', car: 'Auto', play: 'Rozpocznij jazdę', shop: 'Sklep & Garaż 3D', settings: 'Ustawienia', pause: 'Pauza', resume: 'Wznów jazdę', restart: 'Restart', crash: 'Kolizja!', gameOver: 'Koniec jazdy', earned: 'Zarobione monety', newRecord: 'Nowy rekord trasy!', retry: 'Jedź jeszcze raz', shopTitle: 'Sklep & Garaż', shopSub: 'Ulepszaj silnik, kupuj moce i oglądaj auta w 3D', tabUpgrades: '⚡ Ulepszenia i Moce', tabBuyCar: '🚗 Kup samochód (3D)', upgradesHeader: 'Ulepszenia samochodu', engine: 'Silnik (V-max)', turbo: 'Turbina (Start)', nitroTank: 'Zbiornik Nitro', buy: 'Kup', upgrade: 'Ulepsz', max: 'MAX', powersHeader: 'Moce jednorazowe', shield: 'Tarcza [Q]', shieldDesc: 'Chroni przed 1 zderzeniem • Masz:', slowMo: 'Slow-Mo [E]', slowMoDesc: 'Spowalnia ruch na 5s • Masz:', garageHeader: 'Lista aut w garażu', selected: 'Wybrane', select: 'Wybierz', drag3d: 'Przeciągnij, aby obrócić 3D', unlocked: 'ODBLOKOWANE', inGarage: 'W GARAŻU', statSpeed: 'V-max', statAccel: 'Przysp.', statHandling: 'Zwrotn.', buyCarBtn: 'Kup samochód za', activeCarBtn: 'Aktualnie wybrane auto', selectCarBtn: 'Wybierz ten samochód', settingsTitle: '⚙ Ustawienia', language: 'Język', difficulty: 'Poziom trudności', easy: 'Łatwy', normal: 'Normalny', hard: 'Trudny', timeMode: 'Pora dnia', cycle: 'Automatyczny cykl', day: 'Zawsze Dzień', night: 'Zawsze Noc', weatherMode: 'Pogoda', dynamic: 'Dynamiczna (deszcz)', noRain: 'Bez deszczu', sound: 'Dźwięki silnika i efektów', shake: 'Drżenie kamery', touch: 'Przyciski dotykowe', shieldActive: 'Tarcza aktywna', slowMoActive: 'Slow-Mo', magnetActive: 'Magnes', nitroLabel: 'Nitro [Spacja]', shieldBtn: 'Tarcza [Q]', slowBtn: 'Slow [E]', nitroBtn: 'NITRO', nearMiss: 'NA STYK!', magnetText: 'MAGNES!', shieldSaved: 'TARCZA URATOWAŁA!', ramText: 'TARAN', lobbyShopOnly: 'Sklep jest dostępny tylko w lobby albo po śmierci!', zones: ['Miasto', 'Las', 'Most', 'Góry'], cars: { maluch: ['Stary Maluch', 'Lekki klasyk z duszą. Wybacza błędy, niski V-max.'], sedan95: ["Sedan '95", 'Solidny wóz na co dzień z równym przyspieszeniem.'], suv: ['Miejski SUV', 'Wysoka sylwetka i pewny napęd do długich tras.'], sport: ['Turbo Coupe', 'Ostry spojler i błyskawiczna zmiana pasa.'], hyper: ['Apex GT-R', 'Ekstremalna prędkość maksymalna i precyzja.'] } },
+            es: { title: 'Car Simulator', subtitle: 'Cambia de carril (A / D o ← / →), roza autos, farmea monedas rápido y mira autos en 3D.', score: 'Puntos', coins: 'Monedas', best: 'Récord', car: 'Auto', play: 'Empezar', shop: 'Tienda y Garaje 3D', settings: 'Ajustes', pause: 'Pausa', resume: 'Continuar', restart: 'Reiniciar', crash: '¡Choque!', gameOver: 'Fin de carrera', earned: 'Monedas ganadas', newRecord: '¡Nuevo récord!', retry: 'Jugar de nuevo', shopTitle: 'Tienda y Garaje', shopSub: 'Mejora el motor, compra poderes y ve autos en 3D', tabUpgrades: '⚡ Mejoras y Poderes', tabBuyCar: '🚗 Comprar auto (3D)', upgradesHeader: 'Mejoras del auto', engine: 'Motor (V-máx)', turbo: 'Turbo (Salida)', nitroTank: 'Tanque Nitro', buy: 'Comprar', upgrade: 'Mejorar', max: 'MÁX', powersHeader: 'Poderes de un uso', shield: 'Escudo [Q]', shieldDesc: 'Bloquea 1 choque • Tienes:', slowMo: 'Cámara lenta [E]', slowMoDesc: 'Ralentiza 5s • Tienes:', garageHeader: 'Autos del garaje', selected: 'Elegido', select: 'Elegir', drag3d: 'Arrastra para rotar 3D', unlocked: 'DESBLOQUEADO', inGarage: 'EN GARAJE', statSpeed: 'V-máx', statAccel: 'Acel.', statHandling: 'Manejo', buyCarBtn: 'Comprar auto por', activeCarBtn: 'Auto seleccionado', selectCarBtn: 'Elegir este auto', settingsTitle: '⚙ Ajustes', language: 'Idioma', difficulty: 'Dificultad', easy: 'Fácil', normal: 'Normal', hard: 'Difícil', timeMode: 'Hora del día', cycle: 'Ciclo auto', day: 'Siempre Día', night: 'Siempre Noche', weatherMode: 'Clima', dynamic: 'Dinámico (lluvia)', noRain: 'Sin lluvia', sound: 'Sonidos', shake: 'Vibración', touch: 'Controles táctiles', shieldActive: 'Escudo activo', slowMoActive: 'Cámara lenta', magnetActive: 'Imán', nitroLabel: 'Nitro [Espacio]', shieldBtn: 'Escudo [Q]', slowBtn: 'Lento [E]', nitroBtn: 'NITRO', nearMiss: '¡CASI!', magnetText: '¡IMÁN!', shieldSaved: '¡ESCUDO SALVÓ!', ramText: 'CHOQUE', lobbyShopOnly: '¡La tienda solo está disponible en el lobby o tras chocar!', zones: ['Ciudad', 'Bosque', 'Puente', 'Montañas'], cars: { maluch: ['Clásico Compacto', 'Ligero y amigable, menor velocidad punta.'], sedan95: ["Sedán '95", 'Equilibrado para el día a día.'], suv: ['SUV Urbano', 'Buen agarre para tramos largos.'], sport: ['Turbo Coupé', 'Alerón y cambios rápidos de carril.'], hyper: ['Apex GT-R', 'Velocidad extrema y precisión total.'] } },
+            ru: { title: 'Car Simulator', subtitle: 'Меняйте полосы (A / D или ← / →), быстро фармите монеты и смотрите авто в 3D.', score: 'Счёт', coins: 'Монеты', best: 'Рекорд', car: 'Авто', play: 'Начать заезд', shop: 'Магазин и 3D Гараж', settings: 'Настройки', pause: 'Пауза', resume: 'Продолжить', restart: 'Рестарт', crash: 'Авария!', gameOver: 'Заезд окончен', earned: 'Заработано монет', newRecord: 'Новый рекорд!', retry: 'Ещё раз', shopTitle: 'Магазин и Гараж', shopSub: 'Улучшайте авто, покупайте бонусы и смотрите в 3D', tabUpgrades: '⚡ Улучшения и бонусы', tabBuyCar: '🚗 Купить авто (3D)', upgradesHeader: 'Улучшения авто', engine: 'Мотор (Макс.)', turbo: 'Турбо (Старт)', nitroTank: 'Бак нитро', buy: 'Купить', upgrade: 'Улучшить', max: 'МАКС', powersHeader: 'Разовые бонусы', shield: 'Щит [Q]', shieldDesc: 'Спасёт от 1 удара • Есть:', slowMo: 'Замедление [E]', slowMoDesc: 'На 5 сек • Есть:', garageHeader: 'Авто в гараже', selected: 'Выбрано', select: 'Выбрать', drag3d: 'Тяните для поворота 3D', unlocked: 'ОТКРЫТО', inGarage: 'В ГАРАЖЕ', statSpeed: 'Макс.', statAccel: 'Разгон', statHandling: 'Руль', buyCarBtn: 'Купить авто за', activeCarBtn: 'Текущее авто', selectCarBtn: 'Выбрать это авто', settingsTitle: '⚙ Настройки', language: 'Язык', difficulty: 'Сложность', easy: 'Лёгкий', normal: 'Средний', hard: 'Сложный', timeMode: 'Время суток', cycle: 'Автоцикл', day: 'Всегда день', night: 'Всегда ночь', weatherMode: 'Погода', dynamic: 'Дождь', noRain: 'Без дождя', sound: 'Звук', shake: 'Тряска камеры', touch: 'Кнопки на экране', shieldActive: 'Щит активен', slowMoActive: 'Замедление', magnetActive: 'Магнит', nitroLabel: 'Нитро [Space]', shieldBtn: 'Щит [Q]', slowBtn: 'Слоу [E]', nitroBtn: 'НИТРО', nearMiss: 'РИСК!', magnetText: 'МАГНИТ!', shieldSaved: 'ЩИТ СПАС!', ramText: 'ТАРАН', lobbyShopOnly: 'Магазин доступен только в лобби или после аварии!', zones: ['Город', 'Лес', 'Мост', 'Горы'], cars: { maluch: ['Старый малыш', 'Лёгкая классика, невысокая скорость.'], sedan95: ["Седан '95", 'Надёжный авто с ровным разгоном.'], suv: ['Городской SUV', 'Уверенный ход на длинных трассах.'], sport: ['Turbo Купе', 'Спойлер и резкие перестроения.'], hyper: ['Apex GT-R', 'Экстремальная скорость и точность.'] } },
+            de: { title: 'Car Simulator', subtitle: 'Spur wechseln (A / D oder ← / →), schnell Münzen farmen und Autos in 3D drehen.', score: 'Punkte', coins: 'Münzen', best: 'Rekord', car: 'Auto', play: 'Fahrt starten', shop: 'Shop & 3D-Garage', settings: 'Einstellungen', pause: 'Pause', resume: 'Fortsetzen', restart: 'Neustart', crash: 'Unfall!', gameOver: 'Fahrt beendet', earned: 'Verdiente Münzen', newRecord: 'Neuer Rekord!', retry: 'Nochmal fahren', shopTitle: 'Shop & Garage', shopSub: 'Motor tunen, Extras kaufen und 3D-Modelle prüfen', tabUpgrades: '⚡ Tuning & Extras', tabBuyCar: '🚗 Auto kaufen (3D)', upgradesHeader: 'Auto-Tuning', engine: 'Motor (V-max)', turbo: 'Turbo (Start)', nitroTank: 'Nitro-Tank', buy: 'Kaufen', upgrade: 'Tunen', max: 'MAX', powersHeader: 'Einmal-Extras', shield: 'Schild [Q]', shieldDesc: 'Blockt 1 Treffer • Besitz:', slowMo: 'Zeitlupe [E]', slowMoDesc: 'Bremst Verkehr 5s • Besitz:', garageHeader: 'Garage', selected: 'Aktiv', select: 'Wählen', drag3d: 'Ziehen zum Drehen (3D)', unlocked: 'FREI', inGarage: 'IN GARAGE', statSpeed: 'V-max', statAccel: 'Schub', statHandling: 'Lenkung', buyCarBtn: 'Auto kaufen für', activeCarBtn: 'Aktuell gewähltes Auto', selectCarBtn: 'Dieses Auto wählen', settingsTitle: '⚙ Einstellungen', language: 'Sprache', difficulty: 'Schwierigkeit', easy: 'Leicht', normal: 'Normal', hard: 'Schwer', timeMode: 'Tageszeit', cycle: 'Auto-Zyklus', day: 'Immer Tag', night: 'Immer Nacht', weatherMode: 'Wetter', dynamic: 'Dynamisch (Regen)', noRain: 'Kein Regen', sound: 'Soundeffekte', shake: 'Kamerawackeln', touch: 'Touch-Buttons', shieldActive: 'Schild aktiv', slowMoActive: 'Zeitlupe', magnetActive: 'Magnet', nitroLabel: 'Nitro [Leertaste]', shieldBtn: 'Schild [Q]', slowBtn: 'Slow [E]', nitroBtn: 'NITRO', nearMiss: 'KNAPP!', magnetText: 'MAGNET!', shieldSaved: 'SCHILD RETTETE!', ramText: 'RAMMEN', lobbyShopOnly: 'Der Shop ist nur in der Lobby oder nach einem Crash verfügbar!', zones: ['Stadt', 'Wald', 'Brücke', 'Berge'], cars: { maluch: ['Alter Kompakt', 'Leichter Klassiker, geringere Höchstgeschwindigkeit.'], sedan95: ["Limousine '95", 'Zuverlässiger Alltags-Cruiser.'], suv: ['Stadt-SUV', 'Hohe Sitzposition für lange Strecken.'], sport: ['Turbo Coupé', 'Spoiler und schnelle Spurwechsel.'], hyper: ['Apex GT-R', 'Extreme Endgeschwindigkeit und Präzision.'] } },
+            fr: { title: 'Car Simulator', subtitle: 'Changez de voie (A / D ou ← / →), farmez vite des pièces et voyez les autos en 3D.', score: 'Score', coins: 'Pièces', best: 'Record', car: 'Auto', play: 'Démarrer', shop: 'Boutique & Garage 3D', settings: 'Paramètres', pause: 'Pause', resume: 'Reprendre', restart: 'Recommencer', crash: 'Accident !', gameOver: 'Course finie', earned: 'Pièces gagnées', newRecord: 'Nouveau record !', retry: 'Rejouer', shopTitle: 'Boutique & Garage', shopSub: 'Améliorez le moteur, achetez des pouvoirs et voyez en 3D', tabUpgrades: '⚡ Améliorations', tabBuyCar: '🚗 Acheter auto (3D)', upgradesHeader: 'Améliorations auto', engine: 'Moteur (V-max)', turbo: 'Turbo (Départ)', nitroTank: 'Réservoir Nitro', buy: 'Acheter', upgrade: 'Améliorer', max: 'MAX', powersHeader: 'Pouvoirs uniques', shield: 'Bouclier [Q]', shieldDesc: 'Bloque 1 choc • En stock:', slowMo: 'Ralenti [E]', slowMoDesc: 'Ralentit 5s • En stock:', garageHeader: 'Autos du garage', selected: 'Choisie', select: 'Choisir', drag3d: 'Glisser pour tourner en 3D', unlocked: 'DÉBLOQUÉ', inGarage: 'AU GARAGE', statSpeed: 'V-max', statAccel: 'Accél.', statHandling: 'Maniab.', buyCarBtn: 'Acheter pour', activeCarBtn: 'Auto actuellement choisie', selectCarBtn: 'Choisir cette auto', settingsTitle: '⚙ Paramètres', language: 'Langue', difficulty: 'Difficulté', easy: 'Facile', normal: 'Normal', hard: 'Difficile', timeMode: 'Moment', cycle: 'Cycle auto', day: 'Toujours Jour', night: 'Toujours Nuit', weatherMode: 'Météo', dynamic: 'Dynamique (pluie)', noRain: 'Sans pluie', sound: 'Sons', shake: 'Secousses', touch: 'Boutons tactiles', shieldActive: 'Bouclier actif', slowMoActive: 'Ralenti', magnetActive: 'Aimant', nitroLabel: 'Nitro [Espace]', shieldBtn: 'Bouclier [Q]', slowBtn: 'Slow [E]', nitroBtn: 'NITRO', nearMiss: 'FRÔLÉ !', magnetText: 'AIMANT !', shieldSaved: 'BOUCLIER !', ramText: 'PERCUTER', lobbyShopOnly: 'La boutique est uniquement accessible dans le lobby ou après un crash !', zones: ['Ville', 'Forêt', 'Pont', 'Montagnes'], cars: { maluch: ['Vieille Citadine', 'Classique léger, vitesse max modérée.'], sedan95: ["Berline '95", 'Conduite souple et équilibrée.'], suv: ['SUV Urbain', 'Bonne tenue sur les longs trajets.'], sport: ['Turbo Coupé', 'Aileron et changements rapides.'], hyper: ['Apex GT-R', 'Vitesse extrême et précision.'] } }
+        };
+
+        function loadSaveData() {
+            const fallback = {
+                bestScore: 0, coins: 250, selectedCar: 'maluch', unlockedCars: ['maluch'],
+                shields: 1, slowMos: 1, engineLevel: 1, turboLevel: 1, nitroLevel: 1,
+                settings: { language: 'en', difficulty: 'normal', timeMode: 'cycle', weatherMode: 'dynamic', sound: true, shake: true, touch: true }
+            };
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return fallback;
+                const parsed = JSON.parse(raw);
+                return { ...fallback, ...parsed, settings: { ...fallback.settings, ...(parsed.settings || {}) } };
+            } catch {
+                return fallback;
+            }
+        }
+
+        let saveData = loadSaveData();
+        function persistSave() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch {}
+        }
+
+        function getLang() {
+            const code = saveData.settings.language || 'en';
+            return I18N[code] ? code : 'en';
+        }
+        function t() { return I18N[getLang()]; }
+        function getSelectedCar() { return CARS.find(c => c.id === saveData.selectedCar) || CARS[0]; }
+        function getMaxNitro() { return 100 + (saveData.nitroLevel - 1) * 25; }
+
+        let audioCtx = null;
+        function playSfx(type) {
+            if (!saveData.settings.sound) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                if (type === 'lane') {
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(340, now + 0.08);
+                    gain.gain.setValueAtTime(0.06, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                    osc.start(now); osc.stop(now + 0.09);
+                } else if (type === 'coin') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(880, now);
+                    osc.frequency.setValueAtTime(1180, now + 0.05);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.start(now); osc.stop(now + 0.16);
+                } else if (type === 'nearmiss') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(920, now + 0.14);
+                    gain.gain.setValueAtTime(0.07, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                    osc.start(now); osc.stop(now + 0.15);
+                } else if (type === 'buy') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, now);
+                    osc.frequency.setValueAtTime(900, now + 0.07);
+                    gain.gain.setValueAtTime(0.07, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                    osc.start(now); osc.stop(now + 0.18);
+                } else if (type === 'crash') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(38, now + 0.35);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+                    osc.start(now); osc.stop(now + 0.36);
+                }
+            } catch {}
+        }
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let viewW = window.innerWidth;
+        let viewH = window.innerHeight;
+        let roadLeft = 0;
+        let roadWidth = 360;
+        let laneWidth = 90;
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            viewW = window.innerWidth;
+            viewH = window.innerHeight;
+            canvas.width = Math.floor(viewW * dpr);
+            canvas.height = Math.floor(viewH * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            roadWidth = Math.min(460, Math.max(260, viewW * 0.62));
+            roadLeft = (viewW - roadWidth) / 2;
+            laneWidth = roadWidth / LANE_COUNT;
+            player.x = getLaneCenterX(player.lane);
+            player.y = viewH - 135;
+        }
+
+        function getLaneCenterX(lane) {
+            return roadLeft + laneWidth * (lane + 0.5);
+        }
+
+        let gameState = 'start';
+        let score = 0;
+        let coinsEarnedThisRun = 0;
+        let distance = 0;
+        let elapsedRunTime = 0;
+        let currentSpeed = 62;
+        let multiplier = 1;
+        let multiplierTimer = 0;
+        let currentZoneIndex = 0;
+        let zoneBannerTimer = 0;
+        let zoneBannerText = '';
+
+        let nitroFuel = getMaxNitro();
+        let nitroActiveTime = 0;
+        let shieldActive = false;
+        let slowMoTime = 0;
+        let magnetTime = 0;
+        let shakeTime = 0;
+        let shakeMagnitude = 0;
+        let timeOfDay = 0.2;
+        let rainIntensity = 0;
+
+        const player = { lane: 1, x: 0, y: 0, width: 44, height: 78, tilt: 0 };
+        let enemies = [];
+        let pickups = [];
+        let particles = [];
+        let floatingTexts = [];
+        let raindrops = Array.from({ length: 70 }, () => ({ x: Math.random() * 1200, y: Math.random() * 900, len: 10 + Math.random() * 12, spd: 520 + Math.random() * 260 }));
+        let roadScroll = 0;
+        let spawnEnemyTimer = 1.2;
+        let spawnPickupTimer = 0.8;
+
+        function resetRun() {
+            const car = getSelectedCar();
+            score = 0;
+            coinsEarnedThisRun = 0;
+            distance = 0;
+            elapsedRunTime = 0;
+            currentSpeed = 58 + (saveData.turboLevel - 1) * 5;
+            multiplier = 1;
+            multiplierTimer = 0;
+            currentZoneIndex = 0;
+            zoneBannerTimer = 2.0;
+            zoneBannerText = t().zones[0];
+            nitroFuel = getMaxNitro();
+            nitroActiveTime = 0;
+            shieldActive = false;
+            slowMoTime = 0;
+            magnetTime = 0;
+            enemies = [];
+            pickups = [];
+            particles = [];
+            floatingTexts = [];
+            spawnEnemyTimer = 1.1;
+            spawnPickupTimer = 0.5;
+            player.lane = 1;
+            player.width = car.width;
+            player.height = car.height;
+            player.x = getLaneCenterX(player.lane);
+            player.y = viewH - 135;
+            player.tilt = 0;
+        }
+
+        function addFloatingText(x, y, text, color = '#fde047') {
+            floatingTexts.push({ x, y, text, color, life: 1.0 });
+        }
+
+        function spawnBurst(x, y, color, count = 14) {
+            for (let i = 0; i < count; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 60 + Math.random() * 220;
+                particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.45 + Math.random() * 0.35, color, size: 3 + Math.random() * 4 });
+            }
+        }
+
+        function shiftLane(dir) {
+            if (gameState !== 'playing') return;
+            const next = Math.max(0, Math.min(LANE_COUNT - 1, player.lane + dir));
+            if (next !== player.lane) {
+                player.lane = next;
+                player.tilt = dir * 0.28;
+                playSfx('lane');
+            }
+        }
+
+        function activateNitro() {
+            if (gameState !== 'playing') return;
+            if (nitroFuel > 18) nitroActiveTime = Math.max(nitroActiveTime, 1.4);
+        }
+
+        function activateShield() {
+            if (gameState !== 'playing' || shieldActive || saveData.shields <= 0) return;
+            saveData.shields -= 1;
+            shieldActive = true;
+            persistSave();
+            playSfx('buy');
+            syncUI();
+        }
+
+        function activateSlowMo() {
+            if (gameState !== 'playing' || saveData.slowMos <= 0) return;
+            saveData.slowMos -= 1;
+            slowMoTime = 5.0;
+            persistSave();
+            playSfx('buy');
+            syncUI();
+        }
+
+        function spawnEnemy() {
+            const freeLanes = [0, 1, 2, 3].filter(lane => !enemies.some(e => e.lane === lane && e.y < 190));
+            if (freeLanes.length <= 1) return;
+            const lane = freeLanes[Math.floor(Math.random() * freeLanes.length)];
+            const kinds = [
+                { type: 'compact', w: 42, h: 74, color: '#eab308', spd: 32 },
+                { type: 'sedan', w: 46, h: 86, color: '#60a5fa', spd: 44 },
+                { type: 'suv', w: 52, h: 94, color: '#22c55e', spd: 38 },
+                { type: 'truck', w: 56, h: 132, color: '#94a3b8', spd: 26 }
+            ];
+            const k = kinds[Math.floor(Math.random() * kinds.length)];
+            const canSignal = elapsedRunTime > 12 && Math.random() < 0.24;
+            let signalDir = 0;
+            if (canSignal) {
+                const candidates = [-1, 1].filter(d => lane + d >= 0 && lane + d < LANE_COUNT);
+                if (candidates.length) {
+                    const target = lane + candidates[Math.floor(Math.random() * candidates.length)];
+                    const safe = !enemies.some(e => e.lane === target && e.y < 260);
+                    if (safe) signalDir = target - lane;
+                }
+            }
+            enemies.push({
+                lane, x: getLaneCenterX(lane), y: -k.h - 20,
+                w: k.w, h: k.h, color: k.color, speed: k.spd,
+                signalDir, signalTimer: signalDir ? 1.3 : 0, changingLane: false,
+                nearMissed: false
+            });
+        }
+
+        function spawnPickup() {
+            const lane = Math.floor(Math.random() * LANE_COUNT);
+            const isMagnet = Math.random() < 0.10;
+            pickups.push({ lane, x: getLaneCenterX(lane), y: -26, kind: isMagnet ? 'magnet' : 'coin', value: 10 });
+        }
+
+        function triggerCrash() {
+            if (shieldActive) {
+                shieldActive = false;
+                shakeTime = 0.25;
+                shakeMagnitude = 8;
+                spawnBurst(player.x, player.y + player.height / 2, '#38bdf8', 22);
+                addFloatingText(player.x, player.y - 20, t().shieldSaved, '#38bdf8');
+                playSfx('buy');
+                syncUI();
+                return;
+            }
+            playSfx('crash');
+            shakeTime = 0.45;
+            shakeMagnitude = 14;
+            spawnBurst(player.x, player.y + player.height / 2, '#f43f5e', 30);
+            gameState = 'gameover';
+            const isRecord = Math.floor(score) > saveData.bestScore;
+            if (isRecord) {
+                saveData.bestScore = Math.floor(score);
+                persistSave();
+            }
+            document.getElementById('newRecordBadge').classList.toggle('hidden', !isRecord);
+            document.getElementById('finalScore').textContent = Math.floor(score);
+            document.getElementById('finalCoinsEarned').textContent = `+${coinsEarnedThisRun}`;
+            document.getElementById('gameOverOverlay').classList.remove('hidden');
+            syncUI();
+        }
+
+        function update(dt) {
+            if (gameState !== 'playing') return;
+            elapsedRunTime += dt;
+
+            const diffMult = saveData.settings.difficulty === 'easy' ? 0.82 : saveData.settings.difficulty === 'hard' ? 1.22 : 1.0;
+            const car = getSelectedCar();
+            const engineBonus = (saveData.engineLevel - 1) * 14;
+            const turboBonus = (saveData.turboLevel - 1) * 8;
+            const targetCruise = Math.min(car.maxSpeed + engineBonus, 78 + elapsedRunTime * 0.85 * diffMult + turboBonus);
+
+            if (nitroActiveTime > 0) {
+                nitroActiveTime -= dt;
+                nitroFuel = Math.max(0, nitroFuel - dt * 36);
+                currentSpeed += (targetCruise * 1.48 - currentSpeed) * Math.min(1, dt * 6);
+                if (nitroFuel <= 0) nitroActiveTime = 0;
+            } else {
+                nitroFuel = Math.min(getMaxNitro(), nitroFuel + dt * 6.5);
+                currentSpeed += (targetCruise - currentSpeed) * Math.min(1, dt * (1.2 + car.accel * 0.02));
+            }
+
+            if (slowMoTime > 0) slowMoTime = Math.max(0, slowMoTime - dt);
+            if (magnetTime > 0) magnetTime = Math.max(0, magnetTime - dt);
+            if (multiplierTimer > 0) {
+                multiplierTimer -= dt;
+                if (multiplierTimer <= 0) multiplier = 1;
+            }
+            if (zoneBannerTimer > 0) zoneBannerTimer -= dt;
+
+            const timeScale = slowMoTime > 0 ? 0.45 : 1.0;
+            const pxSpeed = currentSpeed * 3.2;
+            roadScroll = (roadScroll + pxSpeed * dt) % 80;
+            distance += pxSpeed * dt;
+            score += (currentSpeed * 0.22 * multiplier) * dt;
+
+            const newZoneIndex = Math.floor(distance / 5200) % ZONES.length;
+            if (newZoneIndex !== currentZoneIndex) {
+                currentZoneIndex = newZoneIndex;
+                zoneBannerText = t().zones[currentZoneIndex];
+                zoneBannerTimer = 2.2;
+            }
+
+            if (saveData.settings.timeMode === 'cycle') {
+                timeOfDay = (timeOfDay + dt * 0.012) % 1;
+            } else if (saveData.settings.timeMode === 'day') {
+                timeOfDay = 0.22;
+            } else {
+                timeOfDay = 0.78;
+            }
+
+            const targetRain = saveData.settings.weatherMode === 'noRain' ? 0 : (Math.sin(elapsedRunTime * 0.04) > 0.65 ? 0.85 : 0);
+            rainIntensity += (targetRain - rainIntensity) * Math.min(1, dt * 0.8);
+
+            const targetX = getLaneCenterX(player.lane);
+            player.x += (targetX - player.x) * Math.min(1, dt * car.laneSpeed);
+            player.tilt += (0 - player.tilt) * Math.min(1, dt * 10);
+
+            spawnEnemyTimer -= dt * timeScale * diffMult;
+            if (spawnEnemyTimer <= 0) {
+                spawnEnemy();
+                const baseInterval = Math.max(0.58, 1.55 - elapsedRunTime * 0.008);
+                spawnEnemyTimer = baseInterval * (0.75 + Math.random() * 0.55);
+            }
+
+            spawnPickupTimer -= dt * timeScale;
+            if (spawnPickupTimer <= 0) {
+                spawnPickup();
+                spawnPickupTimer = 1.05 + Math.random() * 1.15;
+            }
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const e = enemies[i];
+                if (e.signalDir !== 0 && !e.changingLane) {
+                    e.signalTimer -= dt * timeScale;
+                    if (e.signalTimer <= 0) {
+                        const nextLane = e.lane + e.signalDir;
+                        const blocked = enemies.some((other, idx) => idx !== i && other.lane === nextLane && Math.abs(other.y - e.y) < 120);
+                        if (!blocked) {
+                            e.lane = nextLane;
+                            e.changingLane = true;
+                        }
+                        e.signalDir = 0;
+                    }
+                }
+                const targetEX = getLaneCenterX(e.lane);
+                e.x += (targetEX - e.x) * Math.min(1, dt * 6.5);
+                e.y += (pxSpeed - e.speed * 3.1) * dt * timeScale;
+
+                const hitX = Math.abs(player.x - e.x) < (player.width + e.w) * 0.36;
+                const hitY = Math.abs((player.y + player.height / 2) - (e.y + e.h / 2)) < (player.height + e.h) * 0.36;
+                if (hitX && hitY) {
+                    if (nitroActiveTime > 0) {
+                        spawnBurst(e.x, e.y + e.h / 2, '#38bdf8', 18);
+                        addFloatingText(e.x, e.y, `${t().ramText} +250`, '#38bdf8');
+                        score += 250;
+                        enemies.splice(i, 1);
+                        continue;
+                    }
+                    enemies.splice(i, 1);
+                    triggerCrash();
+                    return;
+                }
+
+                if (!e.nearMissed && e.y > player.y + player.height) {
+                    e.nearMissed = true;
+                    if (Math.abs(e.x - player.x) < laneWidth * 1.15) {
+                        multiplier = Math.min(5, multiplier + 1);
+                        multiplierTimer = 4.0;
+                        score += 100 * multiplier;
+                        const bonusCoins = 10;
+                        saveData.coins += bonusCoins;
+                        coinsEarnedThisRun += bonusCoins;
+                        persistSave();
+                        nitroFuel = Math.min(getMaxNitro(), nitroFuel + 14);
+                        playSfx('nearmiss');
+                        addFloatingText(player.x, player.y - 18, `+${100 * multiplier} ${t().nearMiss} +${bonusCoins}🪙`, '#fde047');
+                    }
+                }
+
+                if (e.y > viewH + 180) enemies.splice(i, 1);
+            }
+
+            for (let i = pickups.length - 1; i >= 0; i--) {
+                const p = pickups[i];
+                p.y += pxSpeed * dt * timeScale;
+                if (magnetTime > 0 && p.kind === 'coin') {
+                    const dx = player.x - p.x;
+                    const dy = (player.y + player.height / 2) - p.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < 280 && dist > 1) {
+                        p.x += (dx / dist) * 440 * dt;
+                        p.y += (dy / dist) * 440 * dt;
+                    }
+                }
+                if (Math.hypot(player.x - p.x, (player.y + player.height / 2) - p.y) < laneWidth * 0.65) {
+                    if (p.kind === 'magnet') {
+                        magnetTime = 9.0;
+                        playSfx('buy');
+                        addFloatingText(p.x, p.y, t().magnetText, '#fb7185');
+                    } else {
+                        saveData.coins += p.value;
+                        coinsEarnedThisRun += p.value;
+                        persistSave();
+                        playSfx('coin');
+                        addFloatingText(p.x, p.y, `+${p.value} 🪙`, '#fbbf24');
+                    }
+                    pickups.splice(i, 1);
+                    continue;
+                }
+                if (p.y > viewH + 80) pickups.splice(i, 1);
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 52 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+            syncUI();
+        }
+
+        function drawCar(x, y, w, h, color, accent, isPlayer = false, tilt = 0, signalDir = 0, time = 0) {
+            ctx.save();
+            ctx.translate(x, y + h / 2);
+            ctx.rotate(tilt);
+
+            ctx.fillStyle = 'rgba(0,0,0,0.42)';
+            ctx.beginPath();
+            ctx.roundRect(-w / 2 + 4, -h / 2 + 6, w, h, 10);
+            ctx.fill();
+
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.roundRect(-w / 2, -h / 2, w, h, 10);
+            ctx.fill();
+
+            ctx.fillStyle = accent;
+            ctx.fillRect(-w * 0.14, -h * 0.42, w * 0.28, h * 0.84);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.roundRect(-w * 0.36, -h * 0.22, w * 0.72, h * 0.46, 6);
+            ctx.fill();
+
+            const isNight = Math.sin(timeOfDay * Math.PI) < 0.35;
+            if (isNight || isPlayer) {
+                ctx.fillStyle = 'rgba(254, 240, 138, 0.26)';
+                ctx.beginPath();
+                ctx.moveTo(-w * 0.35, -h / 2);
+                ctx.lineTo(-w * 0.85, -h / 2 - 110);
+                ctx.lineTo(w * 0.85, -h / 2 - 110);
+                ctx.lineTo(w * 0.35, -h / 2);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(-w * 0.38, -h / 2 + 2, 10, 6);
+            ctx.fillRect(w * 0.38 - 10, -h / 2 + 2, 10, 6);
+
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-w * 0.38, h / 2 - 8, 10, 6);
+            ctx.fillRect(w * 0.38 - 10, h / 2 - 8, 10, 6);
+
+            if (signalDir !== 0 && Math.floor(time * 8) % 2 === 0) {
+                ctx.fillStyle = '#f97316';
+                const bx = signalDir < 0 ? -w / 2 - 6 : w / 2 - 2;
+                ctx.beginPath();
+                ctx.arc(bx + 4, -h * 0.28, 6, 0, Math.PI * 2);
+                ctx.arc(bx + 4, h * 0.28, 6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (isPlayer && shieldActive) {
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.roundRect(-w / 2 - 8, -h / 2 - 8, w + 16, h + 16, 16);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        function draw(nowSec) {
+            const zone = ZONES[currentZoneIndex] || ZONES[0];
+            ctx.save();
+            if (shakeTime > 0 && saveData.settings.shake) {
+                ctx.translate((Math.random() - 0.5) * shakeMagnitude * 2, (Math.random() - 0.5) * shakeMagnitude * 2);
+            }
+
+            ctx.fillStyle = zone.shoulder;
+            ctx.fillRect(0, 0, viewW, viewH);
+
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(roadLeft, 0, roadWidth, viewH);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(roadLeft - 5, 0, 5, viewH);
+            ctx.fillRect(roadLeft + roadWidth, 0, 5, viewH);
+
+            ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([36, 44]);
+            ctx.lineDashOffset = -roadScroll;
+            for (let i = 1; i < LANE_COUNT; i++) {
+                const lx = roadLeft + i * laneWidth;
+                ctx.beginPath();
+                ctx.moveTo(lx, 0);
+                ctx.lineTo(lx, viewH);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+
+            pickups.forEach(p => {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                if (p.kind === 'coin') {
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#78350f';
+                    ctx.font = '900 12px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(String(p.value), 0, 1);
+                } else {
+                    ctx.fillStyle = '#fb7185';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '900 13px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('M', 0, 1);
+                }
+                ctx.restore();
+            });
+
+            enemies.forEach(e => {
+                drawCar(e.x, e.y, e.w, e.h, e.color, '#e2e8f0', false, 0, e.signalDir, nowSec);
+                if (e.signalDir !== 0 && Math.floor(nowSec * 6) % 2 === 0) {
+                    ctx.fillStyle = '#fb923c';
+                    ctx.font = '900 18px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(e.signalDir < 0 ? '◀' : '▶', e.x + e.signalDir * (e.w * 0.8), e.y + e.h / 2 + 6);
+                }
+            });
+
+            const pCar = getSelectedCar();
+            drawCar(player.x, player.y, player.width, player.height, pCar.color, pCar.accent, true, player.tilt, 0, nowSec);
+
+            particles.forEach(pt => {
+                ctx.globalAlpha = Math.max(0, pt.life * 1.5);
+                ctx.fillStyle = pt.color;
+                ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+            });
+            ctx.globalAlpha = 1;
+
+            if (rainIntensity > 0.05) {
+                ctx.strokeStyle = `rgba(186, 230, 253, ${0.35 * rainIntensity})`;
+                ctx.lineWidth = 1.5;
+                raindrops.forEach(r => {
+                    r.y = (r.y + r.spd * 0.016) % viewH;
+                    r.x = (r.x - 45 * 0.016 + viewW) % viewW;
+                    ctx.beginPath();
+                    ctx.moveTo(r.x, r.y);
+                    ctx.lineTo(r.x - 4, r.y + r.len);
+                    ctx.stroke();
+                });
+            }
+
+            const nightFactor = Math.max(0, 1 - Math.sin(timeOfDay * Math.PI) * 1.6);
+            if (nightFactor > 0.02) {
+                ctx.fillStyle = `rgba(2, 6, 23, ${nightFactor * 0.45})`;
+                ctx.fillRect(0, 0, viewW, viewH);
+            }
+
+            floatingTexts.forEach(ft => {
+                ctx.globalAlpha = Math.max(0, ft.life);
+                ctx.fillStyle = ft.color;
+                ctx.font = '900 15px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(ft.text, ft.x, ft.y);
+            });
+            ctx.globalAlpha = 1;
+
+            if (zoneBannerTimer > 0) {
+                ctx.globalAlpha = Math.min(1, zoneBannerTimer);
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+                ctx.beginPath();
+                ctx.roundRect(viewW / 2 - 110, 84, 220, 40, 14);
+                ctx.fill();
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = '900 16px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(zoneBannerText.toUpperCase(), viewW / 2, 110);
+                ctx.globalAlpha = 1;
+            }
+
+            ctx.restore();
+        }
+
+        let threeScene, threeCamera, threeRenderer, threeCarGroup;
+        let previewCarId = saveData.selectedCar;
+        let rotX = 0.28, rotY = 0.65, isDragging3d = false, lastPointerX = 0, lastPointerY = 0;
+
+        function initThreeViewer() {
+            const c3d = document.getElementById('car3dCanvas');
+            if (!window.THREE || !c3d || threeRenderer) return;
+            try {
+                threeScene = new THREE.Scene();
+                threeScene.background = new THREE.Color(0x090d16);
+                threeCamera = new THREE.PerspectiveCamera(42, c3d.clientWidth / Math.max(1, c3d.clientHeight), 0.1, 100);
+                threeCamera.position.set(0, 2.2, 5.2);
+                threeCamera.lookAt(0, 0.5, 0);
+
+                threeRenderer = new THREE.WebGLRenderer({ canvas: c3d, antialias: true });
+                threeRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                threeRenderer.setSize(c3d.clientWidth, Math.max(1, c3d.clientHeight), false);
+
+                threeScene.add(new THREE.AmbientLight(0xffffff, 0.85));
+                const dir = new THREE.DirectionalLight(0xffffff, 1.1);
+                dir.position.set(4, 7, 5);
+                threeScene.add(dir);
+
+                const grid = new THREE.GridHelper(10, 12, 0x334155, 0x1e293b);
+                grid.position.y = -0.35;
+                threeScene.add(grid);
+
+                threeCarGroup = new THREE.Group();
+                threeScene.add(threeCarGroup);
+
+                c3d.addEventListener('pointerdown', e => { isDragging3d = true; lastPointerX = e.clientX; lastPointerY = e.clientY; });
+                window.addEventListener('pointerup', () => { isDragging3d = false; });
+                window.addEventListener('pointermove', e => {
+                    if (!isDragging3d) return;
+                    rotY += (e.clientX - lastPointerX) * 0.012;
+                    rotX = Math.max(-0.2, Math.min(1.1, rotX + (e.clientY - lastPointerY) * 0.01));
+                    lastPointerX = e.clientX; lastPointerY = e.clientY;
+                });
+            } catch {}
+        }
+
+        function buildThreeCarModel(car) {
+            initThreeViewer();
+            if (!threeCarGroup) return;
+            while (threeCarGroup.children.length > 0) threeCarGroup.remove(threeCarGroup.children[0]);
+
+            const bodyMat = new THREE.MeshStandardMaterial({ color: car.color, roughness: 0.35, metalness: 0.45 });
+            const cabinMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.7 });
+            const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
+
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 3.6), bodyMat);
+            chassis.position.y = 0.25;
+            threeCarGroup.add(chassis);
+
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.52, 1.85), cabinMat);
+            cabin.position.set(0, 0.72, -0.15);
+            threeCarGroup.add(cabin);
+
+            const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.32, 16);
+            wheelGeo.rotateZ(Math.PI / 2);
+            [[-0.92, 0, 1.15], [0.92, 0, 1.15], [-0.92, 0, -1.15], [0.92, 0, -1.15]].forEach(([x, y, z]) => {
+                const w = new THREE.Mesh(wheelGeo, wheelMat);
+                w.position.set(x, y, z);
+                threeCarGroup.add(w);
+            });
+        }
+
+        function renderStatBar(label, value, colorClass) {
+            return `<div><div class="flex justify-between text-[11px] font-bold text-slate-300 mb-0.5"><span>${label}</span><span>${value}%</span></div><div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full ${colorClass}" style="width:${value}%"></div></div></div>`;
+        }
+
+        function renderShop() {
+            const tr = t();
+            document.getElementById('shopCoins').textContent = saveData.coins;
+            document.getElementById('shopShieldCount').textContent = saveData.shields;
+            document.getElementById('shopSlowMoCount').textContent = saveData.slowMos;
+            document.getElementById('shopEngineLevel').textContent = saveData.engineLevel;
+            document.getElementById('shopTurboLevel').textContent = saveData.turboLevel;
+            document.getElementById('shopNitroLevel').textContent = saveData.nitroLevel;
+
+            const eCost = saveData.engineLevel >= 5 ? null : saveData.engineLevel * 85;
+            const tCost = saveData.turboLevel >= 5 ? null : saveData.turboLevel * 75;
+            const nCost = saveData.nitroLevel >= 5 ? null : saveData.nitroLevel * 70;
+            document.getElementById('buyEngineUpgradeBtn').textContent = eCost ? `${tr.upgrade} ${eCost} 🪙` : tr.max;
+            document.getElementById('buyTurboUpgradeBtn').textContent = tCost ? `${tr.upgrade} ${tCost} 🪙` : tr.max;
+            document.getElementById('buyNitroUpgradeBtn').textContent = nCost ? `${tr.upgrade} ${nCost} 🪙` : tr.max;
+            document.getElementById('buyShieldBtn').textContent = `${tr.buy} 60 🪙`;
+            document.getElementById('buySlowMoBtn').textContent = `${tr.buy} 55 🪙`;
+
+            const grid = document.getElementById('garageGrid');
+            grid.innerHTML = '';
+            CARS.forEach(car => {
+                const unlocked = saveData.unlockedCars.includes(car.id);
+                const selected = saveData.selectedCar === car.id;
+                const name = (tr.cars[car.id] && tr.cars[car.id][0]) || car.name;
+                const el = document.createElement('div');
+                el.className = `bg-slate-900/80 border ${selected ? 'border-amber-400' : 'border-slate-800'} rounded-2xl p-3 flex items-center justify-between gap-2`;
+                el.innerHTML = `<div><div class="text-sm font-black text-white">${name}</div><div class="text-[11px] text-slate-400">${tr.statSpeed} ${car.maxSpeed}</div></div><button class="px-3 py-1.5 rounded-xl text-xs font-black ${selected ? 'bg-emerald-500/20 text-emerald-300' : unlocked ? 'bg-sky-400 text-slate-950' : 'bg-amber-400 text-slate-950'}">${selected ? tr.selected : unlocked ? tr.select : `${car.price} 🪙`}</button>`;
+                el.querySelector('button').addEventListener('click', () => {
+                    if (selected) return;
+                    if (unlocked) {
+                        saveData.selectedCar = car.id;
+                        persistSave(); playSfx('buy'); renderShop(); syncUI();
+                    } else if (saveData.coins >= car.price) {
+                        saveData.coins -= car.price;
+                        saveData.unlockedCars.push(car.id);
+                        saveData.selectedCar = car.id;
+                        persistSave(); playSfx('buy'); renderShop(); syncUI();
+                    }
+                });
+                grid.appendChild(el);
+            });
+        }
+
+        function renderBuyCar3DTab() {
+            const tr = t();
+            const car = CARS.find(c => c.id === previewCarId) || getSelectedCar();
+            previewCarId = car.id;
+            const [carName, carDesc] = tr.cars[car.id] || [car.name, car.desc];
+            document.getElementById('car3dModelBadge').textContent = carName;
+            buildThreeCarModel(car);
+
+            const strip = document.getElementById('car3dSelectorStrip');
+            strip.innerHTML = '';
+            CARS.forEach(item => {
+                const active = item.id === car.id;
+                const unlocked = saveData.unlockedCars.includes(item.id);
+                const itemName = (tr.cars[item.id] && tr.cars[item.id][0]) || item.name;
+                const btn = document.createElement('button');
+                btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border ${active ? 'bg-amber-400 text-slate-950 border-amber-200' : 'bg-slate-800 text-slate-200 border-slate-700'}`;
+                btn.textContent = `${itemName} ${unlocked ? '✓' : `(${item.price}🪙)`}`;
+                btn.addEventListener('click', () => { previewCarId = item.id; renderBuyCar3DTab(); });
+                strip.appendChild(btn);
+            });
+
+            const unlocked = saveData.unlockedCars.includes(car.id);
+            const selected = saveData.selectedCar === car.id;
+            const card = document.getElementById('car3dDetailsCard');
+            card.innerHTML = `
+                <div class="flex items-start justify-between gap-3">
+                    <div><div class="text-base font-black text-white">${carName}</div><div class="text-xs text-slate-300">${carDesc}</div></div>
+                    <div class="text-xs font-black font-mono-num text-amber-300">${selected ? tr.inGarage : unlocked ? tr.unlocked : `${car.price} 🪙`}</div>
+                </div>
+                <div class="space-y-1.5">
+                    ${renderStatBar(tr.statSpeed, car.stats.speed, 'bg-rose-400')}
+                    ${renderStatBar(tr.statAccel, car.stats.accel, 'bg-emerald-400')}
+                    ${renderStatBar(tr.statHandling, car.stats.handling, 'bg-sky-400')}
+                </div>
+                <button id="buyOrSelect3dBtn" class="w-full py-2.5 rounded-xl font-black text-xs uppercase ${selected ? 'bg-emerald-500/20 text-emerald-300' : unlocked ? 'bg-sky-400 text-slate-950' : saveData.coins >= car.price ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500'}">${selected ? tr.activeCarBtn : unlocked ? tr.selectCarBtn : `${tr.buyCarBtn} ${car.price} 🪙`}</button>
+            `;
+            document.getElementById('buyOrSelect3dBtn').addEventListener('click', () => {
+                if (selected) return;
+                if (unlocked) {
+                    saveData.selectedCar = car.id;
+                } else if (saveData.coins >= car.price) {
+                    saveData.coins -= car.price;
+                    saveData.unlockedCars.push(car.id);
+                    saveData.selectedCar = car.id;
+                } else return;
+                persistSave(); playSfx('buy'); renderBuyCar3DTab(); syncUI();
+            });
+        }
+
+        function applyTranslations() {
+            const tr = t();
+            const car = getSelectedCar();
+            const carName = (tr.cars[car.id] && tr.cars[car.id][0]) || car.name;
+            document.querySelector('h1').textContent = tr.title;
+            document.getElementById('startGameBtn').textContent = tr.play;
+            document.getElementById('openShopFromStartBtn').textContent = tr.shop;
+            document.getElementById('openSettingsFromStartBtn').textContent = `⚙ ${tr.settings}`;
+            document.getElementById('hudShopBtn').textContent = tr.shop.split('&')[0].trim();
+            document.getElementById('startCar').textContent = carName;
+            document.getElementById('zoneDisplay').textContent = tr.zones[currentZoneIndex] || tr.zones[0];
+            document.getElementById('nitroBarWrap').firstElementChild.textContent = tr.nitroLabel;
+            document.getElementById('btnShield').textContent = tr.shieldBtn;
+            document.getElementById('btnSlow').textContent = tr.slowBtn;
+            document.getElementById('btnNitro').textContent = tr.nitroBtn;
+            document.getElementById('shieldActiveBadge').textContent = tr.shieldActive;
+            document.getElementById('slowMoActiveBadge').textContent = tr.slowMoActive;
+            document.getElementById('magnetActiveBadge').textContent = tr.magnetActive;
+        }
+
+        function syncUI() {
+            document.getElementById('scoreDisplay').textContent = Math.floor(score);
+            document.getElementById('coinsDisplay').textContent = saveData.coins;
+            document.getElementById('bestDisplay').textContent = saveData.bestScore;
+            document.getElementById('startBest').textContent = saveData.bestScore;
+            document.getElementById('startCoins').textContent = saveData.coins;
+            document.getElementById('speedDisplay').textContent = Math.round(currentSpeed);
+            document.getElementById('nitroBarFill').style.width = `${Math.max(0, Math.min(100, (nitroFuel / getMaxNitro()) * 100))}%`;
+            document.getElementById('shieldActiveBadge').classList.toggle('hidden', !shieldActive);
+            document.getElementById('slowMoActiveBadge').classList.toggle('hidden', slowMoTime <= 0);
+            document.getElementById('magnetActiveBadge').classList.toggle('hidden', magnetTime <= 0);
+            document.getElementById('touchControls').classList.toggle('hidden', !saveData.settings.touch);
+            const shopBtn = document.getElementById('hudShopBtn');
+            const isDriving = gameState === 'playing' || gameState === 'paused';
+            shopBtn.disabled = isDriving;
+            shopBtn.classList.toggle('opacity-40', isDriving);
+            shopBtn.classList.toggle('cursor-not-allowed', isDriving);
+        }
+
+        document.getElementById('startGameBtn').addEventListener('click', () => {
+            resetRun();
+            gameState = 'playing';
+            document.getElementById('startOverlay').classList.add('hidden');
+            syncUI();
+        });
+        document.getElementById('retryGameBtn').addEventListener('click', () => {
+            resetRun();
+            gameState = 'playing';
+            document.getElementById('gameOverOverlay').classList.add('hidden');
+            syncUI();
+        });
+        document.getElementById('hudPauseBtn').addEventListener('click', () => {
+            if (gameState === 'playing') { gameState = 'paused'; document.getElementById('pauseOverlay').classList.remove('hidden'); }
+        });
+        document.getElementById('resumeBtn').addEventListener('click', () => {
+            gameState = 'playing'; document.getElementById('pauseOverlay').classList.add('hidden');
+        });
+        document.getElementById('restartFromPauseBtn').addEventListener('click', () => {
+            document.getElementById('pauseOverlay').classList.add('hidden');
+            resetRun(); gameState = 'playing';
+        });
+
+        function openShop(tab = 'upgrades') {
+            if (gameState !== 'start' && gameState !== 'gameover') {
+                addFloatingText(player.x, player.y - 40, t().lobbyShopOnly, '#f87171');
+                return;
+            }
+            document.getElementById('shopModal').classList.remove('hidden');
+            renderShop();
+            if (tab === 'buycar') {
+                document.getElementById('shopUpgradesTab').classList.add('hidden');
+                document.getElementById('shopBuyCarTab').classList.remove('hidden');
+                previewCarId = saveData.selectedCar;
+                renderBuyCar3DTab();
+            } else {
+                document.getElementById('shopBuyCarTab').classList.add('hidden');
+                document.getElementById('shopUpgradesTab').classList.remove('hidden');
+            }
+        }
+        document.getElementById('hudShopBtn').addEventListener('click', () => openShop('upgrades'));
+        document.getElementById('openShopFromStartBtn').addEventListener('click', () => openShop('buycar'));
+        document.getElementById('openShopFromGameOverBtn').addEventListener('click', () => openShop('buycar'));
+        document.getElementById('closeShopBtn').addEventListener('click', () => document.getElementById('shopModal').classList.add('hidden'));
+        document.getElementById('tabUpgradesBtn').addEventListener('click', () => openShop('upgrades'));
+        document.getElementById('tabBuyCarBtn').addEventListener('click', () => openShop('buycar'));
+
+        document.getElementById('buyShieldBtn').addEventListener('click', () => { if (saveData.coins >= 60) { saveData.coins -= 60; saveData.shields += 1; persistSave(); playSfx('buy'); renderShop(); syncUI(); } });
+        document.getElementById('buySlowMoBtn').addEventListener('click', () => { if (saveData.coins >= 55) { saveData.coins -= 55; saveData.slowMos += 1; persistSave(); playSfx('buy'); renderShop(); syncUI(); } });
+        document.getElementById('buyEngineUpgradeBtn').addEventListener('click', () => { const c = saveData.engineLevel * 85; if (saveData.engineLevel < 5 && saveData.coins >= c) { saveData.coins -= c; saveData.engineLevel += 1; persistSave(); playSfx('buy'); renderShop(); syncUI(); } });
+        document.getElementById('buyTurboUpgradeBtn').addEventListener('click', () => { const c = saveData.turboLevel * 75; if (saveData.turboLevel < 5 && saveData.coins >= c) { saveData.coins -= c; saveData.turboLevel += 1; persistSave(); playSfx('buy'); renderShop(); syncUI(); } });
+        document.getElementById('buyNitroUpgradeBtn').addEventListener('click', () => { const c = saveData.nitroLevel * 70; if (saveData.nitroLevel < 5 && saveData.coins >= c) { saveData.coins -= c; saveData.nitroLevel += 1; nitroFuel = getMaxNitro(); persistSave(); playSfx('buy'); renderShop(); syncUI(); } });
+
+        const settingLanguage = document.getElementById('settingLanguage');
+        const settingDifficulty = document.getElementById('settingDifficulty');
+        const settingTimeMode = document.getElementById('settingTimeMode');
+        const settingWeatherMode = document.getElementById('settingWeatherMode');
+        const settingSound = document.getElementById('settingSound');
+        const settingShake = document.getElementById('settingShake');
+        const settingTouch = document.getElementById('settingTouch');
+
+        function openSettings() {
+            settingLanguage.value = getLang();
+            settingDifficulty.value = saveData.settings.difficulty;
+            settingTimeMode.value = saveData.settings.timeMode;
+            settingWeatherMode.value = saveData.settings.weatherMode;
+            settingSound.checked = saveData.settings.sound;
+            settingShake.checked = saveData.settings.shake;
+            settingTouch.checked = saveData.settings.touch;
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+        document.getElementById('hudSettingsBtn').addEventListener('click', openSettings);
+        document.getElementById('openSettingsFromStartBtn').addEventListener('click', openSettings);
+        document.getElementById('closeSettingsBtn').addEventListener('click', () => document.getElementById('settingsModal').classList.add('hidden'));
+
+        settingLanguage.addEventListener('change', () => { saveData.settings.language = settingLanguage.value; persistSave(); applyTranslations(); syncUI(); });
+        settingDifficulty.addEventListener('change', () => { saveData.settings.difficulty = settingDifficulty.value; persistSave(); });
+        settingTimeMode.addEventListener('change', () => { saveData.settings.timeMode = settingTimeMode.value; persistSave(); });
+        settingWeatherMode.addEventListener('change', () => { saveData.settings.weatherMode = settingWeatherMode.value; persistSave(); });
+        settingSound.addEventListener('change', () => { saveData.settings.sound = settingSound.checked; persistSave(); });
+        settingShake.addEventListener('change', () => { saveData.settings.shake = settingShake.checked; persistSave(); });
+        settingTouch.addEventListener('change', () => { saveData.settings.touch = settingTouch.checked; persistSave(); syncUI(); });
+
+        document.getElementById('btnLeft').addEventListener('click', () => shiftLane(-1));
+        document.getElementById('btnRight').addEventListener('click', () => shiftLane(1));
+        document.getElementById('btnNitro').addEventListener('click', activateNitro);
+        document.getElementById('btnShield').addEventListener('click', activateShield);
+        document.getElementById('btnSlow').addEventListener('click', activateSlowMo);
+
+        window.addEventListener('keydown', e => {
+            const k = e.key.toLowerCase();
+            if (k === 'a' || e.key === 'ArrowLeft') shiftLane(-1);
+            else if (k === 'd' || e.key === 'ArrowRight') shiftLane(1);
+            else if (e.code === 'Space') { e.preventDefault(); activateNitro(); }
+            else if (k === 'q') activateShield();
+            else if (k === 'e') activateSlowMo();
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        let lastTime = performance.now();
+        function loop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            update(dt);
+            draw(now / 1000);
+            if (threeRenderer && threeScene && threeCamera && threeCarGroup && !document.getElementById('shopBuyCarTab').classList.contains('hidden')) {
+                if (!isDragging3d) rotY += dt * 0.65;
+                threeCarGroup.rotation.set(rotX, rotY, 0);
+                threeRenderer.render(threeScene, threeCamera);
+            }
+            requestAnimationFrame(loop);
+        }
+
+        resizeCanvas();
+        applyTranslations();
+        syncUI();
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
