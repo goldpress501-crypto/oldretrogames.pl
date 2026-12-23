@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>oldretrogames.pl</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+    * { box-sizing: border-box; }
+
+    @keyframes bgShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(-45deg, #090d16, #1e1b4b, #0f766e, #172554) fixed;
+      background-size: 320% 320%;
+      animation: bgShift 14s ease infinite;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    header {
+      background: rgba(9, 13, 22, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .game-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .game-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+      border-color: rgba(251, 191, 36, 0.65);
+    }
+
+    #player-frame-wrap.pseudo-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      z-index: 90 !important;
+      border-radius: 0 !important;
+      background: #000 !important;
+    }
+
+    /* Car Simulator przyklejony maksymalnie do lewej i góry */
+    #player-view.docked-top-left {
+      margin: 0 !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
+      border: 0 !important;
+      background: #000 !important;
+      width: 100vw;
+      max-width: none;
+    }
+    #player-view.docked-top-left #player-stage {
+      grid-template-columns: minmax(0, 1fr) !important;
+      gap: 0 !important;
+    }
+    #player-view.docked-top-left #suggested-right,
+    #player-view.docked-top-left #suggested-bottom-wrap {
+      display: none !important;
+    }
+    #player-view.docked-top-left #player-frame-wrap {
+      height: 76vh !important;
+      min-height: 460px !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+        <span class="font-extrabold tracking-tight text-sm sm:text-lg truncate">oldretrogames.pl</span>
+        <span id="game-count" class="text-xs font-medium opacity-75 bg-white/10 px-2 py-0.5 rounded-full">0 gier</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-toggle-dock" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 transition cursor-pointer">
+          Dokuj lewo/góra
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="drop-zone" class="flex-1 w-full mx-auto px-0 sm:px-0 py-0 space-y-6">
+    <section id="player-view" class="hidden rounded-2xl p-3 sm:p-4 bg-slate-950/80 border border-white/15 shadow-2xl">
+      <div class="px-2 pb-3 mb-3 border-b border-white/10 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+          <h2 id="player-title" class="text-sm font-bold text-white truncate">Car Simulator</h2>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-fullscreen" type="button" class="w-9 h-9 rounded-lg flex items-center justify-center bg-white/15 text-white hover:bg-white/25 cursor-pointer">⛶</button>
+          <button id="btn-close-player" type="button" class="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold bg-rose-600 text-white hover:bg-rose-500 cursor-pointer">✕</button>
+        </div>
+      </div>
+
+      <div id="player-stage" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_188px] gap-3 items-start">
+        <div class="space-y-3 min-w-0">
+          <div class="w-full rounded-xl overflow-hidden bg-slate-950 border border-white/15 shadow-xl">
+            <div id="player-frame-wrap" class="relative w-full h-[64vh] min-h-[460px] sm:h-[72vh] bg-black">
+              <iframe id="player-iframe" title="Game player" class="relative z-10 w-full h-full block border-0 bg-slate-950"></iframe>
+            </div>
+          </div>
+          <section id="suggested-bottom-wrap" class="hidden space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-300 px-1">Więcej gier</div>
+            <div id="suggested-bottom" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></div>
+          </section>
+        </div>
+        <aside id="suggested-right" class="grid grid-cols-2 lg:grid-cols-1 gap-2.5 max-h-[72vh] overflow-y-auto pr-0.5"></aside>
+      </div>
+    </section>
+
+    <section id="games-grid" class="max-w-7xl mx-auto px-3 sm:px-6 pb-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></section>
+  </main>
+
+  <script>
+    const games = [
+      {
+        id: 'repo_car_simulator',
+        title: 'Car Simulator',
+        fileName: 'car_simulator_final_update.html',
+        fileUrl: './car_simulator_final_update.html',
+        html: ''
+      }
+    ];
+
+    const state = { activeGameId: null };
+    let activeBlobUrl = null;
+
+    const playerView = document.getElementById('player-view');
+    const playerTitle = document.getElementById('player-title');
+    const playerIframe = document.getElementById('player-iframe');
+    const playerFrameWrap = document.getElementById('player-frame-wrap');
+    const suggestedRight = document.getElementById('suggested-right');
+    const suggestedBottomWrap = document.getElementById('suggested-bottom-wrap');
+    const suggestedBottom = document.getElementById('suggested-bottom');
+    const gamesGrid = document.getElementById('games-grid');
+    const gameCount = document.getElementById('game-count');
+
+    const LobbyMusic = { setInGame() {} };
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function renderSuggestedGames(currentId) {
+      const others = games.filter((g) => g.id !== currentId);
+      const html = others.map((g) => `
+        <button type="button" data-id="${escapeHtml(g.id)}" class="game-card rounded-xl p-3 text-left cursor-pointer flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-lg bg-amber-400/15 border border-amber-400/40 flex items-center justify-center shrink-0 text-amber-300">🏎️</span>
+          <div class="min-w-0">
+            <div class="font-bold text-xs truncate">${escapeHtml(g.title)}</div>
+            <div class="text-[11px] text-slate-400 truncate">${escapeHtml(g.fileName)}</div>
+          </div>
+        </button>
+      `).join('');
+      suggestedRight.innerHTML = html;
+      suggestedBottom.innerHTML = html;
+      suggestedRight.classList.toggle('hidden', others.length === 0);
+      suggestedBottomWrap.classList.toggle('hidden', others.length === 0);
+    }
+
+    function openPlayer(gameId) {
+      const game = games.find((g) => g.id === gameId);
+      if (!game) return;
+      state.activeGameId = game.id;
+      playerTitle.textContent = game.title;
+
+      if (game.fileUrl && !game.html) {
+        playerIframe.removeAttribute('srcdoc');
+        const url = `${game.fileUrl}?v=${Date.now()}`;
+        playerIframe.src = url;
+
+        // Diagnostyka i fallback przy czarnym ekranie (np. 404 na GitHub Pages)
+        fetch(url, { cache: 'no-store' })
+          .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.text();
+          })
+          .then((txt) => {
+            if (!txt || txt.trim().length < 50) throw new Error('Empty file');
+          })
+          .catch(() => {
+            if (state.activeGameId !== game.id) return;
+            playerIframe.removeAttribute('src');
+            playerIframe.srcdoc = `
+              <!DOCTYPE html>
+              <html lang="pl">
+              <body style="margin:0;background:#090d16;color:#f8fafc;font-family:Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:24px;">
+                <div>
+                  <div style="font-size:18px;font-weight:800;color:#fbbf24;margin-bottom:8px;">Nie udało się załadować ${escapeHtml(game.fileName || 'gry')}</div>
+                  <div style="font-size:13px;color:#cbd5e1;max-width:440px;line-height:1.5;">
+                    Sprawdź, czy plik <code>${escapeHtml(game.fileName || 'car_simulator_final_update.html')}</code> znajduje się w głównym folderze repozytorium (obok <code>index.html</code>) na gałęzi <code>main</code>.
+                  </div>
+                </div>
+              </body>
+              </html>
+            `;
+          });
+      } else {
+        const htmlContent = game.html || '';
+        try {
+          playerIframe.removeAttribute('src');
+          playerIframe.srcdoc = htmlContent;
+        } catch (_) {
+          if (activeBlobUrl) {
+            URL.revokeObjectURL(activeBlobUrl);
+            activeBlobUrl = null;
+          }
+          const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+          activeBlobUrl = URL.createObjectURL(blob);
+          playerIframe.removeAttribute('srcdoc');
+          playerIframe.src = activeBlobUrl;
+        }
+      }
+
+      const isCarSim = game.id === 'repo_car_simulator' || /car.?simulator/i.test(game.title || '');
+      playerView.classList.toggle('docked-top-left', isCarSim);
+
+      renderSuggestedGames(game.id);
+      LobbyMusic.setInGame(true);
+      playerView.classList.remove('hidden');
+      playerView.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderGrid() {
+      gameCount.textContent = `${games.length} ${games.length === 1 ? 'gra' : 'gier'}`;
+      gamesGrid.innerHTML = games.map((g) => `
+        <button type="button" data-id="${escapeHtml(g.id)}" class="game-card rounded-xl p-4 text-left cursor-pointer flex items-center gap-3">
+          <span class="w-11 h-11 rounded-xl bg-amber-400/15 border border-amber-400/40 flex items-center justify-center shrink-0 text-2xl">🏎️</span>
+          <div class="min-w-0">
+            <div class="font-bold text-sm truncate">${escapeHtml(g.title)}</div>
+            <div class="text-xs text-slate-400 mt-0.5 truncate">${escapeHtml(g.fileName)}</div>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    document.getElementById('btn-toggle-dock').addEventListener('click', () => {
+      playerView.classList.toggle('docked-top-left');
+    });
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+      playerFrameWrap.classList.toggle('pseudo-fullscreen');
+    });
+    document.getElementById('btn-close-player').addEventListener('click', () => {
+      state.activeGameId = null;
+      playerIframe.removeAttribute('srcdoc');
+      playerIframe.src = 'about:blank';
+      playerView.classList.add('hidden');
+    });
+    gamesGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-id]');
+      if (btn) openPlayer(btn.dataset.id);
+    });
+
+    renderGrid();
+    openPlayer('repo_car_simulator');
+  </script>
+</body>
+</html>
