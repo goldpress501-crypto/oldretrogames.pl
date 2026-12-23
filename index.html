@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>oldretrogames.pl</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+    * { box-sizing: border-box; }
+
+    @keyframes bgShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(-45deg, #090d16, #1e1b4b, #0f766e, #172554) fixed;
+      background-size: 320% 320%;
+      animation: bgShift 14s ease infinite;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    header {
+      background: rgba(9, 13, 22, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .game-card {
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .game-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+      border-color: rgba(251, 191, 36, 0.65);
+    }
+
+    body.theme-neon {
+      background: linear-gradient(135deg, #090d16, #1e1b4b, #0f172a) fixed;
+      background-size: 200% 200%;
+      animation: bgShift 18s ease infinite;
+      color: #f8fafc;
+    }
+    body.theme-retro-anim {
+      background: linear-gradient(-45deg, #1a0b2e, #4c1d95, #0f766e, #1e1b4b) fixed;
+      background-size: 300% 300%;
+      animation: bgShift 10s ease infinite;
+      color: #fefce8;
+    }
+    body.theme-sunset {
+      background: linear-gradient(-45deg, #ff7e5f, #feb47b, #86a8e7, #91eae4) fixed;
+      background-size: 300% 300%;
+      animation: bgShift 12s ease infinite;
+      color: #0f172a;
+    }
+    body.theme-sunset header {
+      background: rgba(255, 255, 255, 0.82);
+      color: #0f172a;
+      border-bottom-color: rgba(15, 23, 42, 0.14);
+    }
+    body.theme-sunset .game-card {
+      background: rgba(255, 255, 255, 0.88);
+      color: #0f172a;
+      border-color: rgba(15, 23, 42, 0.14);
+    }
+
+    #player-frame-wrap.pseudo-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      z-index: 90 !important;
+      border-radius: 0 !important;
+      background: #000 !important;
+    }
+    #player-fs-close {
+      display: none;
+    }
+    #player-frame-wrap.pseudo-fullscreen #player-fs-close,
+    #player-frame-wrap:fullscreen #player-fs-close {
+      display: flex;
+    }
+
+    @keyframes gameShrinkClose {
+      0% {
+        opacity: 1;
+        transform: scale(1);
+        border-radius: 0px;
+      }
+      100% {
+        opacity: 0;
+        transform: scale(0.08);
+        border-radius: 28px;
+      }
+    }
+
+    .game-closing-anim {
+      animation: gameShrinkClose 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      pointer-events: none;
+    }
+
+    @keyframes adSpeed {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+    .ad-streak {
+      animation: adSpeed 1.4s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+        <span class="font-extrabold tracking-tight text-sm sm:text-lg truncate">oldretrogames.pl</span>
+        <span id="coin-badge" class="text-xs font-bold bg-amber-400/20 text-amber-200 px-2.5 py-0.5 rounded-full border border-amber-400/40 shrink-0">🪙 0</span>
+        <span id="trusted-badge" class="hidden text-[11px] font-bold bg-emerald-500/20 text-emerald-200 px-2 py-0.5 rounded-full border border-emerald-400/40 shrink-0">✓</span>
+        <button
+          id="btn-open-shop"
+          type="button"
+          class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 hover:bg-amber-300 transition cursor-pointer shrink-0"
+        >
+          Shop
+        </button>
+        <span id="game-count" class="hidden sm:inline text-xs font-medium opacity-75 bg-white/10 px-2 py-0.5 rounded-full">0 games</span>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+        <button
+          id="btn-add-game"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-slate-950 hover:bg-slate-200 transition cursor-pointer shadow-sm"
+        >
+          <span class="text-base leading-none">+</span>
+          <span id="lbl-add-game">Add game file</span>
+        </button>
+        <input id="game-file-input" type="file" accept=".html,.htm,text/html" multiple class="hidden" />
+
+        <button
+          id="btn-more-menu"
+          type="button"
+          aria-label="More options"
+          class="w-10 h-10 rounded-xl border border-white/20 bg-white/10 flex items-center justify-center text-lg font-bold hover:bg-white/20 transition cursor-pointer"
+        >
+          ⋮
+        </button>
+
+        <div id="more-menu-dropdown" class="hidden absolute right-0 top-12 w-64 bg-slate-900 text-slate-100 rounded-2xl shadow-2xl border border-white/15 p-2 z-40 space-y-1">
+          <button
+            id="menu-trusted-producer"
+            type="button"
+            class="w-full text-left px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-emerald-300 hover:bg-white/10 transition cursor-pointer flex items-center justify-between"
+          >
+            <span id="lbl-trusted-producer">Trusted Producer</span>
+            <span id="trusted-status-dot" class="text-[11px] opacity-80">🔒</span>
+          </button>
+
+          <div class="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wider text-slate-400 font-semibold" id="lbl-language">
+            Language
+          </div>
+          <div class="grid grid-cols-3 gap-1 px-1 pb-1">
+            <button type="button" data-lang="en" class="lang-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 cursor-pointer">EN</button>
+            <button type="button" data-lang="pl" class="lang-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 cursor-pointer">PL</button>
+            <button type="button" data-lang="es" class="lang-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 cursor-pointer">ES</button>
+            <button type="button" data-lang="fr" class="lang-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 cursor-pointer">FR</button>
+            <button type="button" data-lang="de" class="lang-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 cursor-pointer">DE</button>
+            <button type="button" data-lang="ar" class="lang-btn px-2 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 cursor-pointer">AR</button>
+          </div>
+
+          <div class="border-t border-white/10 my-1"></div>
+
+          <button
+            id="menu-toggle-music"
+            type="button"
+            class="w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm font-medium hover:bg-white/10 transition cursor-pointer flex items-center justify-between"
+          >
+            <span id="lbl-lobby-music">Lobby music</span>
+            <span id="music-status-icon" class="text-xs">🔊</span>
+          </button>
+
+          <button
+            id="menu-delete-selected"
+            type="button"
+            class="w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm font-medium hover:bg-white/10 transition cursor-pointer"
+          >
+            Delete selected games
+          </button>
+          <button
+            id="menu-delete-all"
+            type="button"
+            class="w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-rose-400 hover:bg-rose-500/15 transition cursor-pointer"
+          >
+            Delete all games
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="selection-bar" class="hidden bg-slate-950/95 text-white px-4 py-2 text-xs sm:text-sm border-t border-white/10">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+        <span><span id="lbl-selected">Selected games:</span> <strong id="selected-count">0</strong></span>
+        <div class="flex items-center gap-2">
+          <button id="btn-confirm-delete-selected" type="button" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 font-semibold cursor-pointer">
+            Delete selected
+          </button>
+          <button id="btn-cancel-selection" type="button" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="drop-zone" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 space-y-6">
+    <!-- Active game window with left/right suggested game tiles -->
+    <section id="player-view" class="hidden rounded-2xl p-3 sm:p-4 bg-slate-950/80 border border-white/15 shadow-2xl">
+      <div class="px-2 pb-3 mb-3 border-b border-white/10 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+          <h2 id="player-title" class="text-sm font-bold text-white truncate">Game</h2>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-fullscreen" type="button" title="Fullscreen" aria-label="Fullscreen" class="w-9 h-9 rounded-lg flex items-center justify-center bg-white/15 text-white hover:bg-white/25 cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+              <path d="M16 3h3a2 2 0 0 1 2 2v3" />
+              <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
+              <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+            </svg>
+          </button>
+          <button id="btn-close-player" type="button" aria-label="Close game" class="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold bg-rose-600 text-white hover:bg-rose-500 cursor-pointer">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div id="player-stage" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_188px] gap-3 items-start">
+        <div class="space-y-3 min-w-0">
+          <div class="w-full rounded-xl overflow-hidden bg-slate-950 border border-white/15 shadow-xl">
+            <div id="player-frame-wrap" class="relative w-full h-[64vh] min-h-[460px] sm:h-[72vh] bg-black">
+              <button
+                id="player-fs-close"
+                type="button"
+                aria-label="Close game"
+                class="fixed top-4 right-4 z-[120] w-11 h-11 rounded-full bg-rose-600/90 hover:bg-rose-500 text-white font-bold text-lg items-center justify-center shadow-2xl cursor-pointer"
+              >
+                ✕
+              </button>
+              <iframe
+                id="player-iframe"
+                title="Game player"
+                class="relative z-10 w-full h-full block border-0 bg-white"
+              ></iframe>
+            </div>
+          </div>
+
+          <section id="suggested-bottom-wrap" class="hidden space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-300 px-1" id="lbl-more-games">
+              More games
+            </div>
+            <div id="suggested-bottom" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></div>
+          </section>
+        </div>
+
+        <aside id="suggested-right" class="grid grid-cols-2 lg:grid-cols-1 gap-2.5 max-h-[72vh] overflow-y-auto pr-0.5"></aside>
+      </div>
+    </section>
+
+    <!-- Empty background -->
+    <div id="empty-state" class="min-h-[55vh] flex items-center justify-center"></div>
+
+    <!-- Compact game tiles (top-left flow) -->
+    <section id="games-grid" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3"></section>
+  </main>
+
+  <!-- Password modal -->
+  <div id="password-modal" class="fixed inset-0 z-[70] hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 text-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-white/15">
+      <h2 id="password-modal-title" class="text-lg font-bold">Password required</h2>
+      <p id="password-modal-desc" class="text-xs text-slate-400 mt-1">Enter the password to continue.</p>
+      <input
+        id="password-input"
+        type="password"
+        placeholder="Enter password..."
+        class="mt-4 w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/20 text-sm text-white focus:outline-none focus:border-amber-400"
+      />
+      <p id="password-error" class="text-xs text-rose-400 mt-1.5 hidden">Invalid password.</p>
+      <div class="mt-4 flex justify-end gap-2">
+        <button id="btn-password-cancel" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold border border-white/15 hover:bg-white/10 cursor-pointer">
+          Cancel
+        </button>
+        <button id="btn-password-confirm" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-400 text-slate-950 hover:bg-amber-300 cursor-pointer">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shop modal -->
+  <div id="shop-modal" class="fixed inset-0 z-[65] hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 text-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-white/15">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 id="lbl-shop-title" class="text-xl font-extrabold">Appearance Shop</h2>
+          <p class="text-xs text-slate-400"><span id="lbl-your-coins">Your coins:</span> <strong id="shop-coins-text" class="text-amber-300">0</strong></p>
+        </div>
+        <button id="btn-close-shop" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 cursor-pointer">
+          Close
+        </button>
+      </div>
+
+      <div id="shop-items" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+      <div class="flex items-center gap-2 mb-4">
+        <button id="shop-tab-themes" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 cursor-pointer">
+          Themes
+        </button>
+        <button id="shop-tab-music" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer">
+          Music
+        </button>
+      </div>
+
+      <div id="shop-items" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+      <div class="mt-5 pt-4 border-t border-white/10 flex items-center justify-between gap-3">
+        <div class="text-xs text-slate-300" id="lbl-ad-hint">Watch a short promo spot to earn coins:</div>
+        <button id="btn-watch-ad" type="button" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold hover:bg-amber-300 cursor-pointer shrink-0">
+          ▶ Ad (+15 🪙)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ad overlay (English promo + Web Audio sound + effects) -->
+  <div id="ad-modal" class="fixed inset-0 z-[80] hidden bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="relative overflow-hidden max-w-lg w-full rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-emerald-950 border border-amber-400/50 p-7 text-center shadow-2xl">
+      <div class="ad-streak pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-amber-300/20 to-transparent"></div>
+      <div class="relative z-10 space-y-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-bold uppercase tracking-wider">
+          <span>🏎️ Promo Spot</span>
+          <span id="ad-timer">5s</span>
+        </div>
+        <h3 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
+          NEW GAME CAR SIMULATOR AVAILABLE NOW!
+        </h3>
+        <p class="text-sm sm:text-base font-semibold text-emerald-300">
+          AMAZING 2D EXPERIENCE • UPGRADE SYSTEM!
+        </p>
+        <div class="w-full h-2 rounded-full bg-black/50 overflow-hidden border border-white/10">
+          <div id="ad-progress" class="h-full bg-gradient-to-r from-amber-400 via-emerald-400 to-cyan-400 transition-all duration-200" style="width: 0%;"></div>
+        </div>
+        <button id="btn-skip-ad" type="button" disabled class="px-5 py-2 rounded-xl text-xs font-bold bg-white/10 text-slate-400 cursor-not-allowed">
+          Please wait...
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-[95] hidden px-4 py-2.5 rounded-xl bg-slate-950 text-white border border-white/20 text-xs sm:text-sm font-medium shadow-xl"></div>
+
+  <script>
+    const STORAGE_KEY = 'oldretrogames_local_games_v3';
+    const DB_NAME = 'oldretrogames_db_v1';
+    const DB_STORE = 'games';
+    const COINS_KEY = 'oldretrogames_coins_v1';
+    const SHOP_KEY = 'oldretrogames_shop_v1';
+    const MUSIC_SHOP_KEY = 'oldretrogames_music_v1';
+    const LANG_KEY = 'oldretrogames_lang_v1';
+    const ADMIN_PASS = 'trypel123';
+
+    const I18N = {
+      en: {
+        addGame: 'Add game file',
+        trustedProducer: 'Trusted Producer',
+        language: 'Language',
+        lobbyMusic: 'Lobby music',
+        delSel: 'Delete selected games',
+        delAll: 'Delete all games',
+        selected: 'Selected games:',
+        btnDelSel: 'Delete selected',
+        cancel: 'Cancel',
+        fullscreen: 'Fullscreen',
+        shopTitle: 'Appearance Shop',
+        yourCoins: 'Your coins:',
+        close: 'Close',
+        adHint: 'Watch a short promo spot to earn coins:',
+        watchAd: '▶ Ad (+15 🪙)',
+        adReward: '+15 coins earned!',
+        pwTitle: 'Password required',
+        pwDesc: 'Enter the password to continue.',
+        pwError: 'Invalid password.',
+        trustedUnlocked: 'Trusted Producer unlocked for this session!',
+        pwTrustedTitle: 'Trusted Producer',
+        pwTrustedDesc: 'Enter the password once to unlock adding and deleting games.',
+        pwAddTitle: 'Add game password',
+        pwAddDesc: 'Enter the password to select a game file.',
+        pwDelSelTitle: 'Delete selected games',
+        pwDelSelDesc: 'Confirm deleting the selected games.',
+        pwDelAllTitle: 'Delete all games',
+        pwDelAllDesc: 'This will remove all saved games.',
+        listEmpty: 'No games to delete',
+        selectFirst: 'Select games first',
+        deletedSel: 'Selected games deleted',
+        deletedAll: 'All games deleted',
+        notEnoughCoins: 'Not enough coins',
+        equipped: 'Equipped:',
+        bought: 'Bought:',
+        play: 'Play',
+        gamesWord: (n) => (n === 1 ? '1 game' : `${n} games`)
+      },
+      pl: {
+        addGame: 'Dodaj plik gry',
+        trustedProducer: 'Zaufany producent',
+        language: 'Język',
+        lobbyMusic: 'Muzyka w lobby',
+        delSel: 'Usuń wybrane gry',
+        delAll: 'Usuń wszystkie gry',
+        selected: 'Zaznaczono gier:',
+        btnDelSel: 'Usuń zaznaczone',
+        cancel: 'Anuluj',
+        fullscreen: 'Pełny ekran',
+        shopTitle: 'Sklep wyglądów',
+        yourCoins: 'Twoje coiny:',
+        close: 'Zamknij',
+        adHint: 'Obejrzyj krótki spot, aby zdobyć coiny:',
+        watchAd: '▶ Reklama (+15 🪙)',
+        adReward: 'Zdobyto +15 coinów!',
+        pwTitle: 'Wymagane hasło',
+        pwDesc: 'Podaj hasło, aby kontynuować.',
+        pwError: 'Nieprawidłowe hasło.',
+        trustedUnlocked: 'Zaufany producent odblokowany na tę sesję!',
+        pwTrustedTitle: 'Zaufany producent',
+        pwTrustedDesc: 'Wpisz hasło raz, aby odblokować dodawanie i usuwanie gier.',
+        pwAddTitle: 'Hasło do dodawania gry',
+        pwAddDesc: 'Wpisz hasło, aby wybrać plik gry.',
+        pwDelSelTitle: 'Usuń wybrane gry',
+        pwDelSelDesc: 'Potwierdź usunięcie zaznaczonych gier.',
+        pwDelAllTitle: 'Usuń wszystkie gry',
+        pwDelAllDesc: 'To usunie wszystkie zapisane gry.',
+        listEmpty: 'Brak gier do usunięcia',
+        selectFirst: 'Najpierw zaznacz gry',
+        deletedSel: 'Usunięto wybrane gry',
+        deletedAll: 'Usunięto wszystkie gry',
+        notEnoughCoins: 'Za mało coinów',
+        equipped: 'Włączono:',
+        bought: 'Kupiono:',
+        play: 'Graj',
+        gamesWord: (n) => (n === 1 ? '1 gra' : `${n} gier`)
+      },
+      es: {
+        addGame: 'Añadir juego',
+        trustedProducer: 'Productor de confianza',
+        language: 'Idioma',
+        delSel: 'Eliminar seleccionados',
+        delAll: 'Eliminar todos',
+        selected: 'Juegos seleccionados:',
+        btnDelSel: 'Eliminar selección',
+        cancel: 'Cancelar',
+        fullscreen: 'Pantalla completa',
+        shopTitle: 'Tienda de temas',
+        yourCoins: 'Tus monedas:',
+        close: 'Cerrar',
+        adHint: 'Mira un anuncio corto para ganar monedas:',
+        watchAd: '▶ Anuncio (+15 🪙)',
+        adReward: '¡+15 monedas ganadas!',
+        pwTitle: 'Contraseña requerida',
+        pwDesc: 'Introduce la contraseña para continuar.',
+        pwError: 'Contraseña incorrecta.',
+        trustedUnlocked: '¡Productor de confianza desbloqueado!',
+        pwTrustedTitle: 'Productor de confianza',
+        pwTrustedDesc: 'Introduce la contraseña una vez para desbloquear.',
+        pwAddTitle: 'Contraseña para añadir',
+        pwAddDesc: 'Introduce la contraseña para elegir un archivo.',
+        pwDelSelTitle: 'Eliminar seleccionados',
+        pwDelSelDesc: 'Confirma la eliminación.',
+        pwDelAllTitle: 'Eliminar todos',
+        pwDelAllDesc: 'Esto borrará todos los juegos.',
+        listEmpty: 'No hay juegos para eliminar',
+        selectFirst: 'Selecciona juegos primero',
+        deletedSel: 'Juegos eliminados',
+        deletedAll: 'Todos los juegos eliminados',
+        notEnoughCoins: 'Monedas insuficientes',
+        equipped: 'Activado:',
+        bought: 'Comprado:',
+        play: 'Jugar',
+        gamesWord: (n) => (n === 1 ? '1 juego' : `${n} juegos`)
+      },
+      fr: {
+        addGame: 'Ajouter un jeu',
+        trustedProducer: 'Producteur de confiance',
+        language: 'Langue',
+        delSel: 'Supprimer la sélection',
+        delAll: 'Tout supprimer',
+        selected: 'Jeux sélectionnés :',
+        btnDelSel: 'Supprimer',
+        cancel: 'Annuler',
+        fullscreen: 'Plein écran',
+        shopTitle: 'Boutique de thèmes',
+        yourCoins: 'Vos pièces :',
+        close: 'Fermer',
+        adHint: 'Regardez une courte pub pour gagner des pièces :',
+        watchAd: '▶ Pub (+15 🪙)',
+        adReward: '+15 pièces gagnées !',
+        pwTitle: 'Mot de passe requis',
+        pwDesc: 'Entrez le mot de passe pour continuer.',
+        pwError: 'Mot de passe invalide.',
+        trustedUnlocked: 'Producteur de confiance débloqué !',
+        pwTrustedTitle: 'Producteur de confiance',
+        pwTrustedDesc: 'Entrez le mot de passe une fois.',
+        pwAddTitle: 'Mot de passe ajout',
+        pwAddDesc: 'Entrez le mot de passe pour choisir un fichier.',
+        pwDelSelTitle: 'Supprimer la sélection',
+        pwDelSelDesc: 'Confirmez la suppression.',
+        pwDelAllTitle: 'Tout supprimer',
+        pwDelAllDesc: 'Cela supprimera tous les jeux.',
+        listEmpty: 'Aucun jeu à supprimer',
+        selectFirst: 'Sélectionnez d’abord des jeux',
+        deletedSel: 'Jeux supprimés',
+        deletedAll: 'Tous les jeux supprimés',
+        notEnoughCoins: 'Pas assez de pièces',
+        equipped: 'Activé :',
+        bought: 'Acheté :',
+        play: 'Jouer',
+        gamesWord: (n) => (n === 1 ? '1 jeu' : `${n} jeux`)
+      },
+      de: {
+        addGame: 'Spiel hinzufügen',
+        trustedProducer: 'Vertrauenswürdiger Entwickler',
+        language: 'Sprache',
+        delSel: 'Ausgewählte löschen',
+        delAll: 'Alle löschen',
+        selected: 'Ausgewählte Spiele:',
+        btnDelSel: 'Auswahl löschen',
+        cancel: 'Abbrechen',
+        fullscreen: 'Vollbild',
+        shopTitle: 'Design-Shop',
+        yourCoins: 'Deine Münzen:',
+        close: 'Schließen',
+        adHint: 'Kurzen Spot ansehen für Münzen:',
+        watchAd: '▶ Werbung (+15 🪙)',
+        adReward: '+15 Münzen erhalten!',
+        pwTitle: 'Passwort erforderlich',
+        pwDesc: 'Passwort zum Fortfahren eingeben.',
+        pwError: 'Ungültiges Passwort.',
+        trustedUnlocked: 'Vertrauenswürdiger Entwickler freigeschaltet!',
+        pwTrustedTitle: 'Vertrauenswürdiger Entwickler',
+        pwTrustedDesc: 'Passwort einmalig eingeben.',
+        pwAddTitle: 'Passwort zum Hinzufügen',
+        pwAddDesc: 'Passwort für Dateiauswahl eingeben.',
+        pwDelSelTitle: 'Ausgewählte löschen',
+        pwDelSelDesc: 'Löschen bestätigen.',
+        pwDelAllTitle: 'Alle löschen',
+        pwDelAllDesc: 'Alle Spiele werden entfernt.',
+        listEmpty: 'Keine Spiele zum Löschen',
+        selectFirst: 'Zuerst Spiele auswählen',
+        deletedSel: 'Ausgewählte Spiele gelöscht',
+        deletedAll: 'Alle Spiele gelöscht',
+        notEnoughCoins: 'Nicht genug Münzen',
+        equipped: 'Aktiviert:',
+        bought: 'Gekauft:',
+        play: 'Spielen',
+        gamesWord: (n) => (n === 1 ? '1 Spiel' : `${n} Spiele`)
+      },
+      ar: {
+        addGame: 'إضافة ملف لعبة',
+        trustedProducer: 'منتج موثوق',
+        language: 'اللغة',
+        delSel: 'حذف الألعاب المحددة',
+        delAll: 'حذف كل الألعاب',
+        selected: 'الألعاب المحددة:',
+        btnDelSel: 'حذف المحدد',
+        cancel: 'إلغاء',
+        fullscreen: 'ملء الشاشة',
+        shopTitle: 'متجر المظاهر',
+        yourCoins: 'عملاتك:',
+        close: 'إغلاق',
+        adHint: 'شاهد إعلاناً قصيراً لكسب العملات:',
+        watchAd: '▶ إعلان (+15 🪙)',
+        adReward: 'تم ربح +15 عملة!',
+        pwTitle: 'كلمة المرور مطلوبة',
+        pwDesc: 'أدخل كلمة المرور للمتابعة.',
+        pwError: 'كلمة مرور غير صحيحة.',
+        trustedUnlocked: 'تم تفعيل المنتج الموثوق لهذه الجلسة!',
+        pwTrustedTitle: 'منتج موثوق',
+        pwTrustedDesc: 'أدخل كلمة المرور مرة واحدة لفتح الإضافة والحذف.',
+        pwAddTitle: 'كلمة مرور الإضافة',
+        pwAddDesc: 'أدخل كلمة المرور لاختيار ملف اللعبة.',
+        pwDelSelTitle: 'حذف المحدد',
+        pwDelSelDesc: 'أكد حذف الألعاب المحددة.',
+        pwDelAllTitle: 'حذف الكل',
+        pwDelAllDesc: 'سيتم حذف جميع الألعاب المحفوظة.',
+        listEmpty: 'لا توجد ألعاب للحذف',
+        selectFirst: 'اختر ألعاباً أولاً',
+        deletedSel: 'تم حذف الألعاب المحددة',
+        deletedAll: 'تم حذف جميع الألعاب',
+        notEnoughCoins: 'عملات غير كافية',
+        equipped: 'تم التفعيل:',
+        bought: 'تم الشراء:',
+        play: 'العب',
+        gamesWord: (n) => `${n} ألعاب`
+      }
+    };
+
+    const SHOP_ITEMS = [
+      { id: 'default', name: 'Animated Dark', desc: 'Default shifting gradient', price: 0, bodyClass: '' },
+      { id: 'neon', name: 'Neon Night', desc: 'Deep violet & indigo', price: 30, bodyClass: 'theme-neon' },
+      { id: 'retro-anim', name: 'Retro Pulse', desc: 'Fast synthwave gradient', price: 60, bodyClass: 'theme-retro-anim' },
+      { id: 'sunset', name: 'Sunset Wave', desc: 'Warm animated daylight', price: 90, bodyClass: 'theme-sunset' }
+    ];
+
+    const MUSIC_TRACKS = [
+      {
+        id: 'arcade-pulse',
+        name: 'Arcade Pulse',
+        desc: 'Punchy synth bass & arpeggio',
+        price: 0,
+        tempoMs: 190,
+        wave: 'triangle',
+        bass: [130.81, 130.81, 155.56, 174.61, 196.00, 196.00, 174.61, 155.56],
+        lead: [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 783.99]
+      },
+      {
+        id: 'cyber-drift',
+        name: 'Cyber Drift',
+        desc: 'Fast neon chase sequence',
+        price: 45,
+        tempoMs: 165,
+        wave: 'sawtooth',
+        bass: [110.00, 110.00, 146.83, 164.81, 110.00, 130.81, 146.83, 196.00],
+        lead: [440.00, 587.33, 659.25, 880.00, 783.99, 659.25, 587.33, 493.88]
+      },
+      {
+        id: 'turbo-chiptune',
+        name: 'Turbo Chiptune',
+        desc: 'High-energy 16-bit runner',
+        price: 75,
+        tempoMs: 150,
+        wave: 'square',
+        bass: [146.83, 146.83, 174.61, 220.00, 196.00, 196.00, 164.81, 146.83],
+        lead: [587.33, 783.99, 880.00, 1046.50, 880.00, 783.99, 659.25, 587.33]
+      }
+    ];
+
+    const state = {
+      games: [],
+      activeGameId: null,
+      coins: 0,
+      ownedThemes: ['default'],
+      activeTheme: 'default',
+      ownedTracks: ['arcade-pulse'],
+      activeTrack: 'arcade-pulse',
+      shopTab: 'themes',
+      lang: 'en',
+      trustedProducer: false,
+      selectionMode: false,
+      selectedIds: new Set(),
+      pendingPasswordAction: null,
+      closeTimer: null,
+      isClosingAnim: false,
+      db: null
+    };
+
+    const t = (key) => (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+
+    const fileInput = document.getElementById('game-file-input');
+    const btnAddGame = document.getElementById('btn-add-game');
+    const btnMoreMenu = document.getElementById('btn-more-menu');
+    const menuMoreMenu = btnMoreMenu;
+    const menuToggleMusic = document.getElementById('menu-toggle-music');
+    const musicStatusIcon = document.getElementById('music-status-icon');
+    const moreMenuDropdown = document.getElementById('more-menu-dropdown');
+    const menuTrustedProducer = document.getElementById('menu-trusted-producer');
+    const trustedStatusDot = document.getElementById('trusted-status-dot');
+    const trustedBadge = document.getElementById('trusted-badge');
+    const menuDeleteSelected = document.getElementById('menu-delete-selected');
+    const menuDeleteAll = document.getElementById('menu-delete-all');
+    const selectionBar = document.getElementById('selection-bar');
+    const selectedCount = document.getElementById('selected-count');
+    const btnConfirmDeleteSelected = document.getElementById('btn-confirm-delete-selected');
+    const btnCancelSelection = document.getElementById('btn-cancel-selection');
+
+    const coinBadge = document.getElementById('coin-badge');
+    const btnOpenShop = document.getElementById('btn-open-shop');
+    const shopModal = document.getElementById('shop-modal');
+    const btnCloseShop = document.getElementById('btn-close-shop');
+    const shopTabThemes = document.getElementById('shop-tab-themes');
+    const shopTabMusic = document.getElementById('shop-tab-music');
+    const shopItemsEl = document.getElementById('shop-items');
+    const shopCoinsText = document.getElementById('shop-coins-text');
+    const btnWatchAd = document.getElementById('btn-watch-ad');
+
+    const adModal = document.getElementById('ad-modal');
+    const adTimerEl = document.getElementById('ad-timer');
+    const adProgressEl = document.getElementById('ad-progress');
+    const btnSkipAd = document.getElementById('btn-skip-ad');
+
+    const passwordModal = document.getElementById('password-modal');
+    const passwordModalTitle = document.getElementById('password-modal-title');
+    const passwordModalDesc = document.getElementById('password-modal-desc');
+    const passwordInput = document.getElementById('password-input');
+    const passwordError = document.getElementById('password-error');
+    const btnPasswordCancel = document.getElementById('btn-password-cancel');
+    const btnPasswordConfirm = document.getElementById('btn-password-confirm');
+
+    const emptyState = document.getElementById('empty-state');
+    const gamesGrid = document.getElementById('games-grid');
+    const gameCount = document.getElementById('game-count');
+
+    const playerView = document.getElementById('player-view');
+    const playerTitle = document.getElementById('player-title');
+    const playerIframe = document.getElementById('player-iframe');
+    const playerFrameWrap = document.getElementById('player-frame-wrap');
+    const suggestedLeft = document.getElementById('suggested-left');
+    const suggestedRight = document.getElementById('suggested-right');
+    const suggestedBottomWrap = document.getElementById('suggested-bottom-wrap');
+    const suggestedBottom = document.getElementById('suggested-bottom');
+    const playerFsClose = document.getElementById('player-fs-close');
+    const btnClosePlayer = document.getElementById('btn-close-player');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    const toast = document.getElementById('toast');
+    let activeBlobUrl = null;
+
+    let toastTimer = null;
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function makeThumbDataUrl(title) {
+      const safe = escapeHtml((title || 'GAME').slice(0, 16));
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e1b4b"/><stop offset="100%" stop-color="#0f766e"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><circle cx="160" cy="72" r="28" fill="rgba(255,255,255,0.14)"/><text x="160" y="81" text-anchor="middle" font-size="26">🕹️</text><text x="160" y="136" text-anchor="middle" fill="#fff" font-family="Inter,sans-serif" font-size="16" font-weight="700">${safe}</text></svg>`;
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }
+
+    function applyLanguage(lang) {
+      state.lang = I18N[lang] ? lang : 'en';
+      try { localStorage.setItem(LANG_KEY, state.lang); } catch (_) {}
+      document.documentElement.lang = state.lang;
+      document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+
+      document.getElementById('lbl-add-game').textContent = t('addGame');
+      document.getElementById('lbl-trusted-producer').textContent = t('trustedProducer');
+      document.getElementById('lbl-language').textContent = t('language');
+      document.getElementById('lbl-lobby-music').textContent = t('lobbyMusic');
+      menuDeleteSelected.textContent = t('delSel');
+      menuDeleteAll.textContent = t('delAll');
+      document.getElementById('lbl-selected').textContent = t('selected');
+      document.getElementById('btn-cancel-selection').textContent = t('cancel');
+      btnFullscreen.setAttribute('title', t('fullscreen'));
+      btnFullscreen.setAttribute('aria-label', t('fullscreen'));
+      document.getElementById('lbl-shop-title').textContent = t('shopTitle');
+      document.getElementById('lbl-your-coins').textContent = t('yourCoins');
+      btnCloseShop.textContent = t('close');
+      document.getElementById('lbl-ad-hint').textContent = t('adHint');
+      btnWatchAd.textContent = t('watchAd');
+      passwordError.textContent = t('pwError');
+
+      document.querySelectorAll('.lang-btn').forEach((btn) => {
+        const active = btn.dataset.lang === state.lang;
+        btn.className = `lang-btn px-2 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+          active ? 'bg-amber-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'
+        }`;
+      });
+
+      updateTrustedUI();
+      renderGames();
+    }
+
+    function updateTrustedUI() {
+      trustedStatusDot.textContent = state.trustedProducer ? '🔓' : '🔒';
+      trustedBadge.classList.toggle('hidden', !state.trustedProducer);
+    }
+
+    function runWithPassword(title, desc, action) {
+      if (state.trustedProducer) {
+        action();
+        return;
+      }
+      state.pendingPasswordAction = action;
+      passwordModalTitle.textContent = title;
+      passwordModalDesc.textContent = desc;
+      passwordInput.value = '';
+      passwordError.classList.add('hidden');
+      passwordModal.classList.remove('hidden');
+      setTimeout(() => passwordInput.focus(), 40);
+    }
+
+    function closePasswordModal() {
+      state.pendingPasswordAction = null;
+      passwordModal.classList.add('hidden');
+    }
+
+    btnPasswordCancel.addEventListener('click', closePasswordModal);
+    btnPasswordConfirm.addEventListener('click', () => {
+      if (passwordInput.value === ADMIN_PASS) {
+        const fn = state.pendingPasswordAction;
+        closePasswordModal();
+        if (typeof fn === 'function') fn();
+      } else {
+        passwordError.classList.remove('hidden');
+      }
+    });
+    passwordInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') btnPasswordConfirm.click();
+    });
+
+    menuTrustedProducer.addEventListener('click', (e) => {
+      e.stopPropagation();
+      moreMenuDropdown.classList.add('hidden');
+      if (state.trustedProducer) {
+        showToast(t('trustedUnlocked'));
+        return;
+      }
+      runWithPassword(t('pwTrustedTitle'), t('pwTrustedDesc'), () => {
+        state.trustedProducer = true;
+        updateTrustedUI();
+        showToast(t('trustedUnlocked'));
+      });
+    });
+
+    document.querySelectorAll('.lang-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        applyLanguage(btn.dataset.lang);
+      });
+    });
+
+    // Dynamiczna muzyka w lobby (Web Audio API) + automatyczne wyciszanie w grze
+    const LobbyMusic = {
+      ctx: null,
+      timer: null,
+      enabled: true,
+      inGame: false,
+      step: 0,
+      ensure() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+      getTrack() {
+        return MUSIC_TRACKS.find((tr) => tr.id === state.activeTrack) || MUSIC_TRACKS[0];
+      },
+      playStep() {
+        if (!this.enabled || this.inGame || !this.ctx || this.ctx.state !== 'running') return;
+        const track = this.getTrack();
+        const now = this.ctx.currentTime;
+        const idx = this.step % track.lead.length;
+        const stepDur = track.tempoMs / 1000;
+        this.step += 1;
+
+        // Melodia / arpeggio
+        const leadOsc = this.ctx.createOscillator();
+        const leadGain = this.ctx.createGain();
+        leadOsc.type = track.wave;
+        leadOsc.frequency.setValueAtTime(track.lead[idx], now);
+        const leadPeak = track.wave === 'square' ? 0.018 : 0.032;
+        leadGain.gain.setValueAtTime(0.0001, now);
+        leadGain.gain.linearRampToValueAtTime(leadPeak, now + 0.015);
+        leadGain.gain.exponentialRampToValueAtTime(0.0001, now + stepDur * 0.92);
+        leadOsc.connect(leadGain);
+        leadGain.connect(this.ctx.destination);
+        leadOsc.start(now);
+        leadOsc.stop(now + stepDur);
+
+        // Puls basu na parzystych krokach
+        if (idx % 2 === 0) {
+          const bassOsc = this.ctx.createOscillator();
+          const bassGain = this.ctx.createGain();
+          bassOsc.type = 'triangle';
+          bassOsc.frequency.setValueAtTime(track.bass[idx], now);
+          bassGain.gain.setValueAtTime(0.0001, now);
+          bassGain.gain.linearRampToValueAtTime(0.055, now + 0.02);
+          bassGain.gain.exponentialRampToValueAtTime(0.0001, now + stepDur * 1.85);
+          bassOsc.connect(bassGain);
+          bassGain.connect(this.ctx.destination);
+          bassOsc.start(now);
+          bassOsc.stop(now + stepDur * 1.9);
+        }
+      },
+      restartLoop() {
+        clearInterval(this.timer);
+        this.timer = null;
+        if (!this.enabled || this.inGame) return;
+        const track = this.getTrack();
+        this.timer = setInterval(() => this.playStep(), track.tempoMs);
+      },
+      start() {
+        this.ensure();
+        this.restartLoop();
+      },
+      setInGame(active) {
+        this.inGame = Boolean(active);
+        if (this.inGame) {
+          clearInterval(this.timer);
+          this.timer = null;
+        } else if (this.enabled) {
+          this.start();
+        }
+      },
+      updateUi() {
+        musicStatusIcon.textContent = this.enabled ? '🔊' : '🔇';
+      },
+      toggle() {
+        this.enabled = !this.enabled;
+        if (this.enabled && !this.inGame) {
+          this.start();
+        } else {
+          clearInterval(this.timer);
+          this.timer = null;
+        }
+        this.updateUi();
+      }
+    };
+
+    menuToggleMusic.addEventListener('click', (e) => {
+      e.stopPropagation();
+      LobbyMusic.toggle();
+    });
+
+    window.addEventListener('pointerdown', () => {
+      if (!LobbyMusic.enabled) return;
+      LobbyMusic.ensure();
+      LobbyMusic.start();
+    }, { once: true });
+
+    btnAddGame.addEventListener('click', (e) => {
+      e.stopPropagation();
+      runWithPassword(t('pwAddTitle'), t('pwAddDesc'), () => {
+        setTimeout(() => fileInput.click(), 0);
+      });
+    });
+
+    btnMoreMenu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      moreMenuDropdown.classList.toggle('hidden');
+    });
+    document.addEventListener('click', () => moreMenuDropdown.classList.add('hidden'));
+
+    menuDeleteSelected.addEventListener('click', () => {
+      moreMenuDropdown.classList.add('hidden');
+      if (!state.games.length) return showToast(t('listEmpty'));
+      state.selectionMode = true;
+      state.selectedIds.clear();
+      selectionBar.classList.remove('hidden');
+      selectedCount.textContent = '0';
+      renderGames();
+    });
+
+    btnCancelSelection.addEventListener('click', () => {
+      state.selectionMode = false;
+      state.selectedIds.clear();
+      selectionBar.classList.add('hidden');
+      renderGames();
+    });
+
+    btnConfirmDeleteSelected.addEventListener('click', () => {
+      if (!state.selectedIds.size) return showToast(t('selectFirst'));
+      runWithPassword(
+        t('pwDelSelTitle'),
+        t('pwDelSelDesc'),
+        () => {
+          state.games = state.games.filter((g) => !state.selectedIds.has(g.id));
+          if (state.selectedIds.has(state.activeGameId)) closePlayerNow();
+          state.selectionMode = false;
+          state.selectedIds.clear();
+          selectionBar.classList.add('hidden');
+          saveLocalGames();
+          renderGames();
+          showToast(t('deletedSel'));
+        }
+      );
+    });
+
+    menuDeleteAll.addEventListener('click', () => {
+      moreMenuDropdown.classList.add('hidden');
+      if (!state.games.length) return showToast(t('listEmpty'));
+      runWithPassword(
+        t('pwDelAllTitle'),
+        t('pwDelAllDesc'),
+        () => {
+          state.games = [];
+          localStorage.removeItem(STORAGE_KEY);
+          clearGamesDb();
+          state.selectionMode = false;
+          state.selectedIds.clear();
+          selectionBar.classList.add('hidden');
+          closePlayerNow();
+          renderGames();
+          showToast(t('deletedAll'));
+        }
+      );
+    });
+
+    function openGamesDb() {
+      return new Promise((resolve) => {
+        if (state.db) return resolve(state.db);
+        if (!('indexedDB' in window)) return resolve(null);
+        try {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(DB_STORE)) {
+              db.createObjectStore(DB_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => {
+            state.db = req.result;
+            resolve(state.db);
+          };
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function syncGamesToDb(games) {
+      const db = await openGamesDb();
+      if (!db) return;
+      try {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        const store = tx.objectStore(DB_STORE);
+        store.clear();
+        for (const g of games) {
+          if (g.source !== 'repo') store.put(g);
+        }
+      } catch (_) {}
+    }
+
+    async function clearGamesDb() {
+      const db = await openGamesDb();
+      if (!db) return;
+      try {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).clear();
+      } catch (_) {}
+    }
+
+    async function loadGamesFromDb() {
+      const db = await openGamesDb();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(DB_STORE, 'readonly');
+          const store = tx.objectStore(DB_STORE);
+          const req = store.getAll();
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+
+    function saveLocalGames() {
+      const localOnly = state.games.filter((g) => g.source !== 'repo');
+      syncGamesToDb(localOnly);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(localOnly));
+      } catch (_) {}
+    }
+
+    async function loadLocalGames() {
+      const dbGames = await loadGamesFromDb();
+      if (dbGames && dbGames.length > 0) {
+        state.games = dbGames;
+        return;
+      }
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        if (Array.isArray(raw)) {
+          state.games = raw;
+          if (raw.length > 0) syncGamesToDb(raw);
+        }
+      } catch (_) {}
+    }
+
+    fileInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      for (const file of files) {
+        const html = await file.text();
+        const title = file.name.replace(/\.(html?|htm)$/i, '') || 'Game';
+        const id = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        state.games.unshift({
+          id,
+          title,
+          fileName: file.name,
+          sizeKb: Math.max(1, Math.round(file.size / 1024)),
+          source: 'local',
+          thumbUrl: makeThumbDataUrl(title),
+          html
+        });
+      }
+      fileInput.value = '';
+      saveLocalGames();
+      renderGames();
+      showToast(files.length > 1 ? `+${files.length}` : `+ ${files[0].name}`);
+    });
+
+    function loadCoinsAndShop() {
+      try {
+        const c = parseInt(localStorage.getItem(COINS_KEY) || '0', 10);
+        state.coins = Number.isFinite(c) && c >= 0 ? c : 0;
+        const rawShop = JSON.parse(localStorage.getItem(SHOP_KEY) || 'null');
+        if (rawShop && Array.isArray(rawShop.owned)) {
+          state.ownedThemes = Array.from(new Set(['default', ...rawShop.owned]));
+          state.activeTheme = rawShop.active || 'default';
+        }
+        const rawMusic = JSON.parse(localStorage.getItem(MUSIC_SHOP_KEY) || 'null');
+        if (rawMusic && Array.isArray(rawMusic.owned)) {
+          state.ownedTracks = Array.from(new Set(['arcade-pulse', ...rawMusic.owned]));
+          state.activeTrack = rawMusic.active || 'arcade-pulse';
+        }
+        const savedLang = localStorage.getItem(LANG_KEY);
+        if (savedLang && I18N[savedLang]) state.lang = savedLang;
+      } catch (_) {}
+      applyTheme(state.activeTheme);
+      updateCoinsUI();
+    }
+
+    function saveCoinsAndShop() {
+      try {
+        localStorage.setItem(COINS_KEY, String(state.coins));
+        localStorage.setItem(SHOP_KEY, JSON.stringify({
+          owned: state.ownedThemes,
+          active: state.activeTheme
+        }));
+        localStorage.setItem(MUSIC_SHOP_KEY, JSON.stringify({
+          owned: state.ownedTracks,
+          active: state.activeTrack
+        }));
+      } catch (_) {}
+    }
+
+    function applyTheme(themeId) {
+      const item = SHOP_ITEMS.find((i) => i.id === themeId) || SHOP_ITEMS[0];
+      document.body.classList.remove('theme-neon', 'theme-retro-anim', 'theme-sunset');
+      if (item.bodyClass) document.body.classList.add(item.bodyClass);
+      state.activeTheme = item.id;
+      saveCoinsAndShop();
+    }
+
+    function updateCoinsUI() {
+      coinBadge.textContent = `🪙 ${state.coins}`;
+      shopCoinsText.textContent = `${state.coins} 🪙`;
+    }
+
+    function renderShop() {
+      updateCoinsUI();
+      const isMusic = state.shopTab === 'music';
+      shopTabThemes.className = `px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+        !isMusic ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20'
+      }`;
+      shopTabMusic.className = `px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+        isMusic ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20'
+      }`;
+
+      if (!isMusic) {
+        shopItemsEl.innerHTML = SHOP_ITEMS.map((item) => {
+          const owned = state.ownedThemes.includes(item.id);
+          const active = state.activeTheme === item.id;
+          return `
+            <div class="rounded-2xl border border-white/15 bg-white/5 p-4 flex flex-col justify-between gap-3">
+              <div>
+                <div class="font-bold text-sm">${escapeHtml(item.name)}</div>
+                <div class="text-xs opacity-75 mt-0.5">${escapeHtml(item.desc)}</div>
+              </div>
+              ${active
+                ? `<span class="text-xs font-bold text-emerald-300 bg-emerald-500/20 px-3 py-1.5 rounded-xl text-center">Active</span>`
+                : owned
+                  ? `<button type="button" data-shop-action="equip-theme" data-id="${item.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-950 hover:bg-slate-200 cursor-pointer">Equip</button>`
+                  : `<button type="button" data-shop-action="buy-theme" data-id="${item.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-400 text-slate-950 hover:bg-amber-300 cursor-pointer">Buy ${item.price} 🪙</button>`
+              }
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      shopItemsEl.innerHTML = MUSIC_TRACKS.map((track) => {
+        const owned = state.ownedTracks.includes(track.id);
+        const active = state.activeTrack === track.id;
+        return `
+          <div class="rounded-2xl border border-white/15 bg-white/5 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="font-bold text-sm">🎵 ${escapeHtml(track.name)}</div>
+              <div class="text-xs opacity-75 mt-0.5">${escapeHtml(track.desc)}</div>
+            </div>
+            ${active
+              ? `<span class="text-xs font-bold text-emerald-300 bg-emerald-500/20 px-3 py-1.5 rounded-xl text-center">Playing</span>`
+              : owned
+                ? `<button type="button" data-shop-action="equip-music" data-id="${track.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-950 hover:bg-slate-200 cursor-pointer">Select</button>`
+                : `<button type="button" data-shop-action="buy-music" data-id="${track.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-400 text-slate-950 hover:bg-amber-300 cursor-pointer">Buy ${track.price} 🪙</button>`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    shopTabThemes.addEventListener('click', () => {
+      state.shopTab = 'themes';
+      renderShop();
+    });
+    shopTabMusic.addEventListener('click', () => {
+      state.shopTab = 'music';
+      renderShop();
+    });
+
+    btnOpenShop.addEventListener('click', () => {
+      renderShop();
+      shopModal.classList.remove('hidden');
+    });
+    btnCloseShop.addEventListener('click', () => shopModal.classList.add('hidden'));
+
+    shopItemsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-shop-action]');
+      if (!btn) return;
+      const action = btn.dataset.shopAction;
+
+      if (action === 'equip-theme' || action === 'buy-theme') {
+        const item = SHOP_ITEMS.find((i) => i.id === btn.dataset.id);
+        if (!item) return;
+        if (action === 'equip-theme') {
+          applyTheme(item.id);
+          renderShop();
+          showToast(`${t('equipped')} ${item.name}`);
+        } else {
+          if (state.coins < item.price) return showToast(t('notEnoughCoins'));
+          state.coins -= item.price;
+          state.ownedThemes.push(item.id);
+          applyTheme(item.id);
+          renderShop();
+          showToast(`${t('bought')} ${item.name}`);
+        }
+        return;
+      }
+
+      const track = MUSIC_TRACKS.find((tr) => tr.id === btn.dataset.id);
+      if (!track) return;
+      if (action === 'equip-music') {
+        state.activeTrack = track.id;
+        LobbyMusic.step = 0;
+        saveCoinsAndShop();
+        LobbyMusic.start();
+        renderShop();
+        showToast(`${t('equipped')} ${track.name}`);
+      } else {
+        if (state.coins < track.price) return showToast(t('notEnoughCoins'));
+        state.coins -= track.price;
+        state.ownedTracks.push(track.id);
+        state.activeTrack = track.id;
+        LobbyMusic.step = 0;
+        saveCoinsAndShop();
+        LobbyMusic.start();
+        renderShop();
+        showToast(`${t('bought')} ${track.name}`);
+      }
+    });
+
+    function playAdSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const notes = [440, 554, 659, 880];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.14);
+          gain.gain.setValueAtTime(0.06, ctx.currentTime + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.14 + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.14);
+          osc.stop(ctx.currentTime + idx * 0.14 + 0.24);
+        });
+      } catch (_) {}
+    }
+
+    btnWatchAd.addEventListener('click', () => {
+      adModal.classList.remove('hidden');
+      playAdSound();
+      let left = 5;
+      adTimerEl.textContent = `${left}s`;
+      adProgressEl.style.width = '0%';
+      btnSkipAd.disabled = true;
+      btnSkipAd.className = 'px-5 py-2 rounded-xl text-xs font-bold bg-white/10 text-slate-400 cursor-not-allowed';
+      btnSkipAd.textContent = 'Please wait...';
+
+      const interval = setInterval(() => {
+        left -= 1;
+        const pct = Math.min(100, ((5 - left) / 5) * 100);
+        adProgressEl.style.width = `${pct}%`;
+        adTimerEl.textContent = `${Math.max(0, left)}s`;
+        if (left <= 0) {
+          clearInterval(interval);
+          btnSkipAd.disabled = false;
+          btnSkipAd.className = 'px-5 py-2 rounded-xl text-xs font-extrabold bg-emerald-400 text-slate-950 hover:bg-emerald-300 cursor-pointer';
+          btnSkipAd.textContent = 'Claim +15 🪙';
+        }
+      }, 1000);
+
+      btnSkipAd.onclick = () => {
+        if (btnSkipAd.disabled) return;
+        adModal.classList.add('hidden');
+        state.coins += 15;
+        saveCoinsAndShop();
+        renderShop();
+        showToast(t('adReward'));
+      };
+    });
+
+    function renderGames() {
+      const count = state.games.length;
+      gameCount.textContent = I18N[state.lang].gamesWord(count);
+
+      if (!count) {
+        emptyState.classList.remove('hidden');
+        gamesGrid.classList.add('hidden');
+        gamesGrid.innerHTML = '';
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      gamesGrid.classList.remove('hidden');
+      gamesGrid.innerHTML = state.games.map((game) => {
+        const checked = state.selectedIds.has(game.id) ? 'checked' : '';
+        return `
+          <article class="game-card rounded-xl overflow-hidden flex flex-col">
+            <button type="button" data-action="play" data-id="${escapeHtml(game.id)}" class="text-left group cursor-pointer flex-1 flex flex-col">
+              <div class="aspect-video w-full bg-slate-950 overflow-hidden relative">
+                <img src="${game.thumbUrl}" alt="${escapeHtml(game.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" />
+                <span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-black/80 text-white text-[10px] font-bold">
+                  ${escapeHtml(t('play'))}
+                </span>
+              </div>
+            </button>
+            <div class="p-2.5 flex items-center justify-between gap-2">
+              <button type="button" data-action="play" data-id="${escapeHtml(game.id)}" class="min-w-0 text-left cursor-pointer flex-1">
+                <h3 class="font-bold text-xs truncate">${escapeHtml(game.title)}</h3>
+                <p class="text-[10px] opacity-70 truncate">${escapeHtml(game.fileName)}${game.sizeKb ? ` · ${game.sizeKb} KB` : ''}</p>
+              </button>
+              ${state.selectionMode ? `
+                <input type="checkbox" data-select-id="${escapeHtml(game.id)}" ${checked} class="w-4 h-4 accent-rose-600 cursor-pointer shrink-0" />
+              ` : ''}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    gamesGrid.addEventListener('click', (e) => {
+      const cb = e.target.closest('[data-select-id]');
+      if (cb) {
+        const id = cb.dataset.selectId;
+        if (cb.checked) state.selectedIds.add(id);
+        else state.selectedIds.delete(id);
+        selectedCount.textContent = String(state.selectedIds.size);
+        return;
+      }
+      const btn = e.target.closest('[data-action="play"]');
+      if (!btn) return;
+      openPlayer(btn.dataset.id);
+    });
+
+    function renderSuggestedGames(currentId) {
+      const others = state.games.filter((g) => g.id !== currentId);
+      const makeMiniCard = (game) => `
+        <button
+          type="button"
+          data-suggest-id="${escapeHtml(game.id)}"
+          class="game-card rounded-xl overflow-hidden text-left group cursor-pointer flex flex-col"
+        >
+          <div class="aspect-video w-full bg-slate-950 overflow-hidden relative">
+            <img src="${game.thumbUrl}" alt="${escapeHtml(game.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-200" />
+            <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/75 text-white text-[10px] font-bold">
+              ${escapeHtml(t('play'))}
+            </span>
+          </div>
+          <div class="p-2">
+            <div class="font-bold text-[11px] truncate">${escapeHtml(game.title)}</div>
+          </div>
+        </button>
+      `;
+
+      const rightList = others.slice(0, 6);
+      const bottomList = others.slice(0, 8);
+
+      if (suggestedLeft) {
+        suggestedLeft.innerHTML = '';
+        suggestedLeft.classList.add('hidden');
+      }
+      suggestedRight.innerHTML = rightList.map(makeMiniCard).join('');
+      suggestedRight.classList.toggle('hidden', rightList.length === 0);
+
+      suggestedBottom.innerHTML = bottomList.map(makeMiniCard).join('');
+      suggestedBottomWrap.classList.toggle('hidden', bottomList.length === 0);
+    }
+
+    function handleSuggestedClick(e) {
+      const btn = e.target.closest('[data-suggest-id]');
+      if (!btn) return;
+      openPlayer(btn.dataset.suggestId);
+    }
+    if (suggestedLeft) suggestedLeft.addEventListener('click', handleSuggestedClick);
+    suggestedRight.addEventListener('click', handleSuggestedClick);
+    suggestedBottom.addEventListener('click', handleSuggestedClick);
+
+    function openPlayer(id) {
+      const game = state.games.find((g) => g.id === id);
+      if (!game) return;
+      clearTimeout(state.closeTimer);
+      state.closeTimer = null;
+      state.isClosingAnim = false;
+      playerFrameWrap.classList.remove('game-closing-anim');
+      playerView.classList.remove('game-closing-anim');
+      state.activeGameId = game.id;
+      playerTitle.textContent = game.title;
+      if (activeBlobUrl) {
+        URL.revokeObjectURL(activeBlobUrl);
+        activeBlobUrl = null;
+      }
+      const htmlContent = game.html || '';
+      try {
+        playerIframe.removeAttribute('src');
+        playerIframe.srcdoc = htmlContent;
+      } catch (_) {
+        if (activeBlobUrl) {
+          URL.revokeObjectURL(activeBlobUrl);
+          activeBlobUrl = null;
+        }
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        activeBlobUrl = URL.createObjectURL(blob);
+        playerIframe.removeAttribute('srcdoc');
+        playerIframe.src = activeBlobUrl;
+      }
+      renderSuggestedGames(game.id);
+      LobbyMusic.setInGame(true);
+      playerView.classList.remove('hidden');
+      playerView.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function closePlayerNow() {
+      clearTimeout(state.closeTimer);
+      state.closeTimer = null;
+      state.isClosingAnim = false;
+      state.activeGameId = null;
+      playerIframe.removeAttribute('srcdoc');
+      playerIframe.src = 'about:blank';
+      if (activeBlobUrl) {
+        URL.revokeObjectURL(activeBlobUrl);
+        activeBlobUrl = null;
+      }
+      if (suggestedLeft) suggestedLeft.innerHTML = '';
+      suggestedRight.innerHTML = '';
+      suggestedBottom.innerHTML = '';
+      suggestedBottomWrap.classList.add('hidden');
+      playerFrameWrap.classList.remove('pseudo-fullscreen', 'game-closing-anim');
+      playerView.classList.remove('game-closing-anim');
+      playerView.classList.add('hidden');
+      LobbyMusic.setInGame(false);
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          const p = document.exitFullscreen();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    function closeGameWithShrinkAnimation() {
+      if (state.isClosingAnim || playerView.classList.contains('hidden')) return;
+      state.isClosingAnim = true;
+      clearTimeout(state.closeTimer);
+
+      const isFs = playerFrameWrap.classList.contains('pseudo-fullscreen') || Boolean(document.fullscreenElement);
+      const target = isFs ? playerFrameWrap : playerView;
+      target.classList.remove('game-closing-anim');
+      void target.offsetWidth;
+      target.classList.add('game-closing-anim');
+
+      state.closeTimer = setTimeout(() => {
+        closePlayerNow();
+      }, 1000);
+    }
+
+    btnClosePlayer.addEventListener('click', (e) => {
+      e.preventDefault();
+      closeGameWithShrinkAnimation();
+    });
+    playerFsClose.addEventListener('click', (e) => {
+      e.preventDefault();
+      closeGameWithShrinkAnimation();
+    });
+
+    btnFullscreen.addEventListener('click', () => {
+      if (playerFrameWrap.classList.contains('pseudo-fullscreen')) {
+        playerFrameWrap.classList.remove('pseudo-fullscreen');
+        return;
+      }
+      try {
+        if (playerFrameWrap.requestFullscreen) {
+          const p = playerFrameWrap.requestFullscreen();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => playerFrameWrap.classList.add('pseudo-fullscreen'));
+          }
+          return;
+        }
+      } catch (_) {}
+      playerFrameWrap.classList.add('pseudo-fullscreen');
+    });
+
+    (async function init() {
+      loadCoinsAndShop();
+      await loadLocalGames();
+      applyLanguage(state.lang);
+      LobbyMusic.updateUi();
+      renderGames();
+    })();
+  </script>
+</body>
+</html>
