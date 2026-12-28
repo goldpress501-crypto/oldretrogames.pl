@@ -99,7 +99,7 @@ return{g:d,s,glass,a:0,to:0}});
 if(!cab)for(const s of[-1,1]){const P=(q,h)=>[s*1.1,h,q],back=big?p[1][0]:Math.max(p[1][0],S.rz);
 if(back<S.dr)pane([P(p[0][0],S.belt),P(S.dr,S.belt),P(S.dr,top),P(back,top)],g)}
 let drvG=null,pasG=null,dl=null,pl=null;if(v>0){dl=look(false);drvG=seatG(dl,.55,y,true);g.add(drvG);if(Math.random()<.6){pl=look(false);pasG=seatG(pl,-.55,y,false);g.add(pasG)}}
-g.position.set(x,0,z);g.rotation.y=a;if(type!='van')g.scale.set(1.12,1.05,1.03);if(type=='lambo')g.scale.set(1.2,.82,1.07);if(type=='maluch')g.scale.set(.96,1.02,.72);sc.add(g);return{g,a,v,col:c,type_:type,tune:0,top_:SPEED[type][0],acc:SPEED[type][1],hp:CARHP,home:{x,z,a,v,type},shell,marks:[],ai:v>0,y,S,lever,inner,spin,key,doors,drvG,pasG,dl,pl,cab,locked:false,spare:false,broken:false}}
+g.position.set(x,0,z);g.rotation.y=a;if(type!='van')g.scale.set(1.12,1.05,1.03);if(type=='lambo')g.scale.set(1.2,.82,1.07);if(type=='maluch')g.scale.set(.96,1.02,.72);sc.add(g);return{g,a,v,col:c,type_:type,tune:0,top_:SPEED[type][0]*1.1,acc:SPEED[type][1],hp:CARHP,home:{x,z,a,v,type},shell,marks:[],ai:v>0,y,S,lever,inner,spin,key,doors,drvG,pasG,dl,pl,cab,locked:false,spare:false,broken:false}}
 const cars=[car(7,8,0,0,'cabrio')];
 for(let i=0;i<44;i++){const line=(i%10-5)*60,d=i%2?1:-1,s=R(-280,280);cars.push(i<22?car(line-4*d,s,d>0?0:Math.PI,R(6,10)):car(s,line+4*d,d*Math.PI/2,R(6,10)))}
 /* zaparkowane i zamknięte; co trzecie ma zapasowy kluczyk w schowku */

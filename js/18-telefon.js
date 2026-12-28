@@ -120,7 +120,8 @@ sc.add(g);const h={doors,pass,drvO,lever,spin,drv,pane,hp:200,bus,g,len,path,wh,
 makeHeavy(true,'#e8a317',T1,0);makeHeavy(false,'#c1121f',T1,2);makeHeavy(true,'#1d7ac1',CITY,0);makeHeavy(false,'#2f7a4a',CITY,2);makeHeavy(true,'#c2417a',HW,0);makeHeavy(false,'#1f4fa0',HW,2);
 const loop=r=>[[-r,-r],[r,-r],[r,r],[-r,r]];[['#e63946',1,116,1],['#7b2cbf',0,116,3],['#22c1c3',1,56,2],['#ff8a3d',0,56,0],['#3fae62',1,176,2],['#222831',0,176,3]].forEach(([c,u,r,a])=>makeHeavy(!!u,c,loop(r),a))}
 let hLast=performance.now();(function heavyTick(now){requestAnimationFrame(heavyTick);const dt=Math.min(.05,Math.max(0,(now-hLast)/1000));hLast=now;if(paused)return;const P=drive?drive.g.position:pos;
-for(const h of heavy){h.px??=h.x;h.pz??=h.z;h.off??=0;const[tx,tz]=h.path[h.i],dist=Math.hypot(tx-h.px,tz-h.pz);if(dist<.6){h.i=(h.i+1)%h.path.length;continue}h.dx=(tx-h.px)/dist;h.dz=(tz-h.pz)/dist;
+for(const h of heavy){h.px??=h.x;h.pz??=h.z;h.off??=0;
+if(!h.dead&&(!h.drv.visible||!h.max)&&!job&&Math.hypot(h.x-P.x,h.z-P.z)>60){h.drv.visible=true;h.max=h.bus?13:15}const[tx,tz]=h.path[h.i],dist=Math.hypot(tx-h.px,tz-h.pz);if(dist<.6){h.i=(h.i+1)%h.path.length;continue}h.dx=(tx-h.px)/dist;h.dz=(tz-h.pz)/dist;
 const ax=Math.abs(h.dz)>Math.abs(h.dx),mid=ax?(Math.abs(h.px-120)<9?120:Math.round(h.px/60)*60):Math.round(h.pz/60)*60,side=Math.sign(ax?(mid-h.px)*h.dz:(h.pz-mid)*h.dx)||1;let goal=0;
 const dodge=(x,z)=>{const rx=x-h.px,rz=z-h.pz,f=rx*h.dx+rz*h.dz,l=rx*h.dz-rz*h.dx;if(f>-h.len/2-3&&f<h.len/2+22&&Math.abs(l)<2.8){const o=l+side*3.8;if(Math.abs(o)>Math.abs(goal))goal=Math.max(-7.5,Math.min(7.5,o))}};
 let hold=false;if(!drive){const d=Math.hypot(P.x-h.x,P.z-h.z);if(d<18){h.stopMe??=Math.random()<.85;hold=h.stopMe}else if(d>32)h.stopMe=undefined;h.bl=null;if(!hold)dodge(P.x,P.z)}

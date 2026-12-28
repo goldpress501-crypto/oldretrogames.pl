@@ -69,15 +69,19 @@ solids.push({x,z:z-s*.78,w:2.8,d:.15,h:3});return stop}
 const gottAtStop=()=>{const{x,z}=buildStop(),s=z>0?1:-1,g=MS.fr.g;sc.add(g);g.visible=true;stand(MS.fr);MS.fr.seat=null;g.position.set(x+1.4,.3,z+s*.9);g.rotation.y=s>0?0:Math.PI};
 G.meet=()=>{if(MS.rep?.n==1){MS.rep.waiting=true;return}if(G.clan||G.st>1)return;G.st=1;G.told=false;gottAtStop();MS.second=[stop.x,stop.z]};
 /* obóz gangu w Tomaszowie */
+/* bronie gangsterów: cd = przerwa między strzałami (s), p = szansa trafienia, dmg = obrażenia */
+const GW={pistolet:{cd:.7,p:.22,dmg:5},magnum:{cd:1.2,p:.22,dmg:11},smg:{cd:.22,p:.11,dmg:3},strzelba:{cd:1.3,p:.35,dmg:14},karabin:{cd:.35,p:.15,dmg:5}},GWL=['karabin','strzelba','magnum','smg','pistolet'];let gwN=0;
+function gwHit(p,len){const w=GW[p.wid],k=p.wid=='strzelba'?(len<12?1.4:len<25?.8:.4):1;if(Math.random()<w.p)hurt(Math.round(w.dmg*k))}
+function gwModel(m,id){const size=i=>{const h=new THREE.Group();gunParts(i).bag.mesh(GM,h);return h},d=new THREE.Box3().setFromObject(size('pistolet')).getSize(new V3()),g=new THREE.Group(),h=size(id);h.scale.setScalar(.55/d.z);g.add(h);g.position.set(0,-1.02,.06);g.rotation.x=Math.PI/2;m.arms[1].add(g)}
 function gangster(x,z,hp=60){const o={...look(false),f:false,top:'tee',v:2,c:pick(['#2a1a45','#3c2a63','#1d1233']),c2:PURPLE,bottom:'pants',hat:'cap',glasses:false,bag:0},m=person(o);bandana(m.g,2.47,0,.3);
-const gun=new THREE.Mesh(new THREE.BoxGeometry(.11,.5,.14),new THREE.MeshLambertMaterial({color:0x111318}));gun.position.y=-.98;m.arms[1].add(gun);P(m).set(x,ground(x,z),z);sc.add(m.g);
-const p=Object.assign(m,{f:false,gang:true,temp:true,hp,bx:x,z0:z,v:0,s:0,ox:0,oz:0,ph:R(0,6),cd:R(1,2.5),fight:false});p.tick=gangTick;peds.push(p);return p}
+const wid=GWL[gwN++%GWL.length];gwModel(m,wid);P(m).set(x,ground(x,z),z);sc.add(m.g);
+const p=Object.assign(m,{f:false,gang:true,wid,temp:true,hp,bx:x,z0:z,v:0,s:0,ox:0,oz:0,ph:R(0,6),cd:R(1,2.5),fight:false});p.tick=gangTick;peds.push(p);return p}
 function gangTick(p,dt){const g=p.g,v=g.position;p.bx=v.x;p.z0=v.z;v.y=ground(v.x,v.z);g.rotation.order='YXZ';const dx=pos.x-v.x,dz=pos.z-v.z,d=Math.hypot(dx,dz)||1;
 if(!p.fight){g.rotation.set(0,d<14?Math.atan2(dx,dz):p.face||0,0);return}
 let move=false;if(d>13){const ox=v.x,oz=v.z;v.x+=(dx/d+Math.sin(p.ph*.2)*.4*(dz/d))*4.2*dt;v.z+=(dz/d-Math.sin(p.ph*.2)*.4*(dx/d))*4.2*dt;collide(v,.45);move=Math.hypot(v.x-ox,v.z-oz)>.01}
 p.ph+=dt*11;const sw=move?Math.sin(p.ph)*.7:0;p.legs[0].rotation.x=sw;p.legs[1].rotation.x=-sw;p.arms[0].rotation.x=-sw;p.arms[1].rotation.x=d<30?-1.57:sw;g.rotation.set(0,Math.atan2(dx,dz),0);
-if((p.cd-=dt)<=0&&d<28){p.cd=R(1.6,3);const o=new V3(v.x,2.2,v.z),to=new V3(pos.x,2+pos.y,pos.z).sub(o),len=to.length(),n=to.normalize(),h=cast(o,n,1,len);if((h.wall||h.car&&h.car!==drive)&&h.t<len-1)return;tracer(o,n,len);if(Math.random()<(amb?.18:.3))hurt(amb?3:4)}}
-function tracer(o,n,len){const t=new THREE.Mesh(tracerG,tracerM);t.position.copy(o).addScaledVector(n,len*.5);t.scale.z=Math.min(len,18);t.lookAt(o.clone().addScaledVector(n,len));sc.add(t);tracers.push({m:t,t:.06});audio();if(AC)gunSound('pistolet')}
+if((p.cd-=dt)<=0&&d<28){p.cd=GW[p.wid].cd*R(1.8,2.8);const o=new V3(v.x,2.2,v.z),to=new V3(pos.x,2+pos.y,pos.z).sub(o),len=to.length(),n=to.normalize(),h=cast(o,n,1,len);if((h.wall||h.car&&h.car!==drive)&&h.t<len-1)return;tracer(o,n,len,p.wid);gwHit(p,len)}}
+function tracer(o,n,len,id='pistolet'){const t=new THREE.Mesh(tracerG,tracerM);t.position.copy(o).addScaledVector(n,len*.5);t.scale.z=Math.min(len,18);t.lookAt(o.clone().addScaledVector(n,len));sc.add(t);tracers.push({m:t,t:.06});audio();if(AC)gunSound(id)}
 G.hit=(p,dmg,headshot)=>{if(p.dead||p.killed)return;const v=P(p);p.hp-=headshot?100:Math.max(dmg,20);bits(v.x,v.y+1.6,v.z,bloodM,8);
 if(!p.fight){for(const q of G.guards)q.fight=true}
 if(p.hp<=0){p.killed=p.dead=true;p.down=25;p.part=1.6;G.kills++;p.g.scale.y=1;p.g.rotation.order='YXZ';falls.push({p,g:p.g,gy:p.g.position.y,t:0,s:Math.random()<.5?-1:1})}};
@@ -188,7 +192,7 @@ const hx=a.cx+(a.slot-1)*1.7,hz=a.cz+a.dir*2.5,out={x:Math.max(111.2,Math.min(12
 const face=()=>p.g.rotation.set(0,Math.atan2(pos.x-v.x,pos.z-v.z),0);let crouch=false;
 if(a.state=='hide'){const there=step_(p,{x:hx,z:hz},dt,6);if(there){face();crouch=true;p.arms[1].rotation.x=-.6;if((a.t-=dt)<=0){a.state='peek';a.t=R(1.4,2.4);a.cd=R(.35,.7)}}}
 else{const there=a.slot==1||step_(p,out,dt,7);if(there){face();p.arms[1].rotation.set(-1.57,0,0);p.arms[0].rotation.x=a.slot==1?-1.3:0;a.t-=dt;
-if((a.cd-=dt)<=0){a.cd=R(.55,.9);const o=new V3(v.x,a.slot==1?3:2.2,v.z),to=new V3(pos.x,2+pos.y,pos.z).sub(o),len=to.length(),n=to.normalize(),h=cast(o,n,1,len),block=a.slot!=1&&(h.wall||h.car&&h.car!==drive)&&h.t<len-1;tracer(o,n,len);if(!block&&Math.random()<.14)hurt(4)}
+if((a.cd-=dt)<=0){a.cd=GW[p.wid].cd*R(.85,1.25);const o=new V3(v.x,a.slot==1?3:2.2,v.z),to=new V3(pos.x,2+pos.y,pos.z).sub(o),len=to.length(),n=to.normalize(),h=cast(o,n,1,len),block=a.slot!=1&&(h.wall||h.car&&h.car!==drive)&&h.t<len-1;tracer(o,n,len,p.wid);if(!block)gwHit(p,len)}
 if(a.t<=0){a.state='hide';a.t=R(1,3)}}}
 kneel(p,crouch,dt)}
 /* Gott: biega wokół vana, strzela, robi uniki */
@@ -227,7 +231,7 @@ if(best){const q=P(best);m.g.rotation.y=Math.atan2(q.x-v.x,q.z-v.z);m.arms[1].ro
 function counter(t){if(!hud){hud=document.createElement('div');hud.style.cssText='position:fixed;left:50%;bottom:3%;transform:translateX(-50%);color:#fff;font:700 22px Rubik,sans-serif;text-shadow:0 2px 6px #000;pointer-events:none;z-index:6;white-space:nowrap';document.body.appendChild(hud)}hud.style.display=t?'block':'none';if(t&&hud._t!==t)hud.textContent=hud._t=t}
 function cine(a,b){G.camT={a,b}}
 const faceTo=(m,q)=>{m.g.rotation.y=Math.atan2(q.x-P(m).x,q.z-P(m).z)};
-function arm(){const g=inv.guns.pistolet||(inv.guns.pistolet={mag:12,res:0});g.res=Math.max(g.res,144);g.mag=Math.max(g.mag,12);armor=100;hp=100;equip('pistolet')}
+function arm(){const g=inv.guns.pistolet||(inv.guns.pistolet={mag:12,res:0});g.res=Math.max(g.res,144);g.mag=Math.max(g.mag,12);hp=100;equip('pistolet')}
 /* rozmowy */
 function talkStop(){window.LOCK=true;G.st=2;G.told=false;MS.cut=true;speed=0;const f=P(MS.fr),s=stop.z>0?1:-1;pos.set(f.x-2.6,0,f.z);man.position.set(pos.x,.3,pos.z);face=dir=Math.PI/2;man.rotation.y=face;MS.fr.g.rotation.y=-Math.PI/2;equip('fist');
 cine(new V3(f.x-1.3,3,f.z+s*6.2),new V3(f.x-1.3,2,f.z));MS.second=null;

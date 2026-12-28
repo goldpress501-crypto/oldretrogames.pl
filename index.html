@@ -7,22 +7,18 @@
 </head><body>
 <div id="patch" style="position:fixed;inset:0;z-index:99999;background:#10131af2;color:#fff;display:flex;align-items:center;justify-content:center;font-family:sans-serif;padding:16px">
 <div style="max-width:520px;max-height:100%;overflow:auto;background:#1b2030;border:2px solid #ffd23f;border-radius:14px;padding:20px;line-height:1.5">
-<h2 style="margin:0;color:#ffd23f">ViceTown – patch 1.0.1</h2>
+<h2 style="margin:0;color:#ffd23f">ViceTown – patch 1.0.2</h2>
 <ul style="padding-left:20px">
-<li>GottaStral i Gucci wysiadają przez drzwi i obchodzą vana.</li>
-<li>W scenkach i rozmowach nie można się obracać, także myszą.</li>
-<li>Przechodnie stoją w miejscu podczas scenek i rozmów.</li>
-<li>Naprawiony sufit w siedzibie WIFI klanu (kamera zostaje w środku).</li>
-<li>Młody Korden chodzi po chodniku.</li>
-<li>Po kradzieży sportowej fury właściciel goni Adisza.</li>
-<li>Poprawione zderzenia z autobusami i ciężarówkami.</li>
+<li>Koniec z darmową kamizelką w misjach – pancerz trzeba kupić.</li>
+<li>Misja 2 jest trudniejsza: gangsterzy mają pistolety, Magnum, SMG, strzelby i karabiny oraz biją mocniej.</li>
+<li>Auta rozpędzają się dłużej, ale mają o 10% większą prędkość maksymalną.</li>
+<li>W ciężarówkach i autobusach wraca kierowca.</li>
 </ul>
-<label style="display:block;margin-bottom:10px"><input type="checkbox" id="patchNo"> Nie pokazuj więcej</label>
 <button id="patchOk" style="width:100%;padding:12px;font-size:16px;font-weight:700;background:#ffd23f;color:#10131a;border:0;border-radius:8px;cursor:pointer">Zamknij i graj</button>
 </div></div>
-<script>(()=>{const V='1.0.1b',p=document.getElementById('patch');try{if(localStorage.vtPatch===V){p.remove();return}}catch(e){}
+<script>(()=>{const p=document.getElementById('patch');try{localStorage.removeItem('vtPatch')}catch(e){}
 for(const t of['click','mousedown','pointerdown','touchstart'])p.addEventListener(t,e=>e.stopPropagation());
-document.getElementById('patchOk').onclick=()=>{try{if(document.getElementById('patchNo').checked)localStorage.vtPatch=V}catch(e){}p.remove()}})()</script>
+document.getElementById('patchOk').onclick=()=>p.remove()})()</script>
 
 <div id="panel"><div id="pwin"><div id="phead"><h2 id="ptitle"></h2><div id="pcash"></div></div><div id="psay"></div><div id="pgrid"></div><button id="pclose">Zamknij (Esc)</button></div></div><div id="flash"></div>
 <div id="big"><canvas id="bigc"></canvas><div id="bighelp">Przeciągnij: przesuwanie · Kółko: przybliżanie · Kliknij: cel GPS · Prawy przycisk: usuń cel · T: widok 3D / z góry · Esc: zamknij</div><button id="bigx" type="button" style="position:absolute;right:16px;bottom:74px;z-index:2;border:0;border-radius:10px;padding:12px 20px;font:700 16px Rubik,sans-serif;background:#ffd23f;color:#14213d;cursor:pointer">✕ Wróć do gry</button></div><div id="hint"></div><div id="radio"></div><div id="pick"><div id="ptxt"></div><div id="pbar"><div id="pzone"></div><div id="pmark"></div></div><small>Spacja: przekręć zapadkę, gdy kreska jest na zielonym. F: odpuść.</small></div><div id="aim"><b></b><b></b><b></b><b></b><s></s></div><div id="hitm"></div><div id="stat"></div><div id="wep"></div><div id="gs"><div id="gsay"></div><div id="gtalk"></div><div id="gwall"><div class="grow"><h2 id="gname"></h2><span><span id="gcount"></span> · <span id="gcash"></span></span></div><div id="gdesc"></div><div id="gbars"></div><div class="grow"><button id="gprev">◀ A</button><span id="gprice"></span><button id="gbuy"></button><button id="gammo"></button><button id="gback">Wróć (Esc)</button><button id="gnext">D ▶</button></div></div></div><div id="hud"></div><canvas id="map" width="160" height="160"></canvas><div id="vit"><div class="vr"><span>❤</span><i><b id="hpb"></b></i><em id="hpn"></em></div><div class="vr ar"><span><svg width="16" height="16" viewBox="0 0 16 16"><path fill="#2f9bff" d="M3 1h3l2 3 2-3h3v4l1 2v8H2V7l1-2z"/><path stroke="#0b4f94" d="M8 4v11M2 10h12"/></svg></span><i><b id="arb"></b></i><em id="arn"></em></div></div><div id="spd"></div>
