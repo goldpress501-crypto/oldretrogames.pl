@@ -26,3 +26,4 @@ Kolejność <script> w index.html musi zostać taka sama.
 | js/18-telefon.js | 36 | show, close, page, home, news, phone, sms, chat, settings, net, clips, anim, faceOf, portrait, hangUp, ringIn, decline, arrange, answer, makeHeavy, heavyTick, runOut, hijack, jackTick, hornLoad, hornPlay, hornAt, walkStep, sitBus, addRadio, busTake, busIn, busOut, boxStart, boxEnd, boxLoop |
 | js/19-dotyk.js | 1 |  |
 | js/20-jezyki.js | 6 | stick, look, btn, frame |
+| js/21-salon.js | 2 | salon samochodowy (salonUse, salonFill) |

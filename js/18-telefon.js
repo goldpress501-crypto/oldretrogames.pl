@@ -11,7 +11,7 @@
 const el=(t,p,x,f)=>{const e=document.createElement(t);if(x)e.textContent=x;if(f)e.onclick=f;p.appendChild(e);return e};
 const ph=el('div',document.body);ph.id='ph';const top=el('div',ph);top.style.cssText='text-align:center;padding:6px;background:#0006';const scr=el('div',ph);scr.className='s';el('button',ph,'⌂ Menu',()=>call?0:home());const xb=el('button',top,'✕ Zamknij',()=>close());xb.style.cssText='display:block;width:calc(100% - 8px);padding:7px;background:#e63946';
 let open=false,call=null,feed=null,T=0,ringT=0,timer=0,called=false,ring=0,again=0;try{ring=+localStorage.swRing||0}catch(e){}
-const msgs={Mama:['Synku, zjadłeś coś dzisiaj?'],GottaStral:['Zapisz mój numer, ziomal.'],Kacper:['Idziemy dziś na boks?'],Olek:['Widziałeś diabelski młyn w Biegunce?'],Policja:['Komunikat: zwolnij na drogach wybrzeża.']};
+const msgs={GottaStral:['Zapisz mój numer, ziomal.'],'Gucci Mnich':[]};
 {const d=savedAt?.phone;if(d){for(const n in msgs)if(Array.isArray(d.msgs?.[n]))msgs[n]=d.msgs[n];called=!!d.called;if(called)setTimeout(()=>MS.meet(),1500)}}
 window.gottSms=t=>{msgs.GottaStral.push(t);say('💬 SMS od: GottaStral',4)};
 window.phoneData=()=>{const m={};for(const n in msgs)m[n]=msgs[n].slice(-20);return{msgs:m,called:called&&!again&&!call}};
@@ -23,7 +23,7 @@ function page(t){scr.textContent='';feed=null;if(t)el('h3',scr,t)}
 function home(){page();const g=el('div',scr);g.className='g';[['📞','Telefon',phone],['📰','Wiadomości',news],['🌐','Internet',net],['💬','SMS',sms]].forEach(([i,n,f])=>{const x=el('button',g,i,f);el('span',x,n)})}
 function news(){page('Wiadomości');el('p',scr,'Nowy diabelski młyn w Biegunce Tomasza Perły!');el('p',scr,'W Biegunce posadzili nową trawę.')}
 function phone(){page('Kontakty');el('button',scr,'🧢 GottaStral — zadzwoń',()=>{page('Dzwonię: GottaStral…');let n=0;const me=setInterval(()=>{if(!scr.textContent.includes('Dzwonię'))return clearInterval(me);audio();tone(425,AC.currentTime,1,'sine',.1,master);if(++n>4){clearInterval(me);page('GottaStral nie odbiera.')}},1500)});el('small',scr,'Reszta kontaktów na razie tylko pisze SMS-y.')}
-function sms(){page('SMS');for(const n in msgs)el('button',scr,n+': '+msgs[n].at(-1),()=>chat(n))}
+function sms(){page('SMS');for(const n in msgs)if(msgs[n].length)el('button',scr,n+': '+msgs[n].at(-1),()=>chat(n))}
 function chat(n){page(n);for(const m of msgs[n])el('p',scr,m);for(const r of['Spoko 👍','Zaraz będę','Nie teraz'])el('button',scr,r,()=>{msgs[n].push('Yung Adisz: '+r);save();chat(n)})}
 function settings(){page('Dzwonek');RINGS.forEach((r,i)=>el('button',scr,(i==ring?'✔ ':'')+r[0],()=>{ring=i;try{localStorage.swRing=i}catch(e){}play(i);settings()}))}
 function net(){page('Internet');el('button',scr,'🎵 ClipTok',clips);}
@@ -207,7 +207,7 @@ if(call&&!call.on&&!paused&&started&&c=='ArrowUp'){stop();answer();return}
 if(open){stop();if(c=='Enter')answer();else if(c=='ArrowUp'||c=='Escape')close();return}
 if(!started||paused||panel||talk||barber||mapOpen||MS.cut)return;if(c=='ArrowUp'){stop();show()}else if(c=='KeyB'&&near()){stop();boxStart()}},true);
 /* zdarzenia */
-let smsT=50,wait=0,shownB=false;const SMS=[['Mama','Wracaj na obiad!'],['Kacper','Jestem w Biegunce, wpadaj.'],['Olek','Pożyczysz 20 $?'],['Policja','Uwaga, wzmożone patrole.']];
+let mw=0,wait=0,shownB=false;
 setInterval(()=>{if(call&&!call.on&&++ringT%2)play(ring);if(!started||paused)return;if(again&&!call&&--again==0&&!MS.second)ringIn();if(near()){if(!shownB){say('B — walka bokserska',4);shownB=true}}else shownB=false;
-if(MS.st==6&&!called&&++wait>=60&&!drive?.wreck){called=true;ringIn()}if(--smsT<=0){smsT=90;const[n,t]=pick(SMS);msgs[n].push(t);say('💬 SMS od: '+n,4);play(ring)}},1000);
+if(MS.st==6&&!called&&++wait>=60&&!drive?.wreck){called=true;ringIn()}if(MS.unlocked[2]&&!msgs['Gucci Mnich'].length&&!MS.cut&&++mw>=8){msgs['Gucci Mnich'].push('Gucci, dzięki za ratunek! Odwdzięczę się.');msgs.GottaStral.push('Uratowałeś Mnicha. Jesteś moim najlepszym przyjacielem, ziomal.');say('💬 SMS od: Gucci Mnich i GottaStral',6);save()}},1000);
 }
