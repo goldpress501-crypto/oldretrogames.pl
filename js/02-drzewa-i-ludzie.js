@@ -42,7 +42,7 @@ if(!park)for(const e of[-1,1]){box(44.2,.32,.45,curbM,x,.16,z+e*21.9);box(.45,.3
 if(park){for(let k=0;k<5;k++)tree(x+(k%2?1:-1)*R(9,19),z+R(-18,18));for(let k=0;k<5;k++)leafy(x+R(-18,18),z+(k%2?1:-1)*R(10,19));for(let k=0;k<12;k++)bush(x+(k%2?1:-1)*R(7,18),z+R(-18,18));
 for(let k=0;k<350;k++)tufts.push([x+R(-21,21),.3,z+R(-21,21),R(0,6),R(.7,1.8)]);for(const s of[-1,1]){bench(x+s*15,z+6,-s*Math.PI/2);bench(x+s*15,z-6,-s*Math.PI/2)}
 const b=bag(x,z);b.box('#e8d9b5',x,.34,z+15,3.4,.05,14);b.box('#e8d9b5',x,.34,z-15,3.4,.05,14)}
-else if(x==HX&&z==HZ)hospital(x,z);
+else if(x==SALON.x&&z==SALON.z){}else if(x==HX&&z==HZ)hospital(x,z);
 else if(!GARAGES.some(g=>g.x==x&&g.z==z)){const mid=Math.hypot(i,j)<2.5;for(const a of[-10,10])for(const c of[-10,10])if(!SHOPS.some(s=>s.i==i&&s.j==j&&s.a==a&&s.c==c))building(x+a,z+c,R(12,15),R(12,15),mid?R(18,58):R(8,20));
 lawn(x,z,2.6,36,28);lawn(x,z,36,2.6,28);for(const s of[-1,1]){bush(x+s*19,z);tree(x,z+s*19.5,R(7,10))}
 for(let k=0;k<3;k++)prop(x+(Math.random()<.5?-20.8:20.8),z+R(-14,14))}}

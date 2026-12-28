@@ -266,6 +266,7 @@ const tops=[];
 /* sklepy: kwartał (i,j), róg (a,c), rodzaj */
 const waterT=(()=>{const c=document.createElement('canvas');c.width=128;c.height=32;const g=c.getContext('2d');g.fillStyle='rgba(120,210,255,.75)';g.fillRect(0,0,128,32);for(let i=0;i<60;i++){g.fillStyle='rgba(255,255,255,'+(.3+Math.random()*.6)+')';g.fillRect(Math.random()*128,Math.random()*32,6+Math.random()*16,2)}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,1);return t})(),waterM=new THREE.MeshBasicMaterial({map:waterT,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide});
 const GARAGES=[{x:30,z:270,f:-1},{x:30,z:-270,f:1}];
+const SALON={x:150,z:30,s:1,type:'salon',name:'SALON SAMOCHODOWY'};
 const blds=[],SHOPS=[
 {i:0,j:0,a:-10,c:-10,type:'food',name:'SEAGULL KIOSK',col:'#22c1c3'},
 {i:-4,j:4,a:10,c:10,type:'food',name:'BETTY’S MARKET',col:'#ff8a3d'},
